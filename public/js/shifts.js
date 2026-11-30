@@ -705,12 +705,15 @@ const ShiftsView = {
 
   openCompleteModal(shift) {
     const hasBreak = !!shift.break_scheduled_minutes;
+    // "No break" is preselected: an upcoming shift's break_taken is only the
+    // default it was created with ('full'), not an answer. A partial break
+    // already entered is kept.
     const breakSection = hasBreak ? `
       <div class="form-group">
         <label>Did you take your break? (Scheduled: ${shift.break_scheduled_minutes} min)</label>
         <div class="radio-group" id="breakRadios">
           <label class="radio-label">
-            <input type="radio" name="break_taken" value="full" ${shift.break_taken !== 'partial' && shift.break_taken !== 'none' ? 'checked' : ''} />
+            <input type="radio" name="break_taken" value="full" />
             Full break (${shift.break_scheduled_minutes}m)
           </label>
           <label class="radio-label">
@@ -718,7 +721,7 @@ const ShiftsView = {
             Partial break
           </label>
           <label class="radio-label">
-            <input type="radio" name="break_taken" value="none" ${shift.break_taken === 'none' ? 'checked' : ''} />
+            <input type="radio" name="break_taken" value="none" ${shift.break_taken !== 'partial' ? 'checked' : ''} />
             No break
           </label>
         </div>

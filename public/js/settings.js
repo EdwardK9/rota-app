@@ -133,7 +133,7 @@ const SettingsView = {
                 <div class="form-group">
                   <label>Early threshold (minutes)</label>
                   <input type="number" id="setClockInEarly" min="0" max="60" placeholder="5" />
-                  <div class="form-hint">Clocking in more than this many minutes before your start = Early. Default: 5</div>
+                  <div class="form-hint">Clocking in more than this many minutes before your start = Early. Default: 5. You're only asked why when you're more than 15 min early (or more than this, if it's higher).</div>
                 </div>
                 <div class="form-group">
                   <label>Late threshold (minutes)</label>

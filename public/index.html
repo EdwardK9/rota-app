@@ -30,9 +30,9 @@
   <!-- Phone layout pass (tables → cards, stat strips, timelines) -->
   <link rel="stylesheet" href="/css/mobile.css?v=1" />
   <!-- Past Rota (rota history) -->
-  <link rel="stylesheet" href="/css/rotaHistory.css?v=1" />
+  <link rel="stylesheet" href="/css/rotaHistory.css?v=2" />
   <!-- Theme (indigo palette, shift-type colours, phone tab bar, quick search) — last, so it wins -->
-  <link rel="stylesheet" href="/css/theme.css?v=1" />
+  <link rel="stylesheet" href="/css/theme.css?v=2" />
 </head>
 <body>
   <!-- Sidebar -->
@@ -44,7 +44,7 @@
       </div>
       <button class="sidebar-toggle" id="sidebarToggle">&#9776;</button>
     </div>
-    <!-- The default menu. Kept short on purpose: the four pages used every
+    <!-- The default menu. Kept short on purpose: the pages used every
          day and the Features index at the top level, everything else in three
          groups (one open at a time). Settings, dark mode, Hide Money and Edit menu are the icon row
          in the footer. Every other page is reachable through the Features page
@@ -55,6 +55,7 @@
       <li><a href="#" class="nav-link" data-view="shifts"><span class="nav-icon">📋</span><span class="nav-label">Shifts</span></a></li>
       <li><a href="#" class="nav-link" data-view="calendar"><span class="nav-icon">📅</span><span class="nav-label">Calendar</span></a></li>
       <li><a href="#" class="nav-link" data-view="clock"><span class="nav-icon">🕐</span><span class="nav-label">Clock In/Out</span></a></li>
+      <li><a href="#" class="nav-link" data-view="whos-in"><span class="nav-icon">🏪</span><span class="nav-label">Who's In</span></a></li>
       <li><a href="#" class="nav-link" data-view="v3-hub"><span class="nav-icon">✨</span><span class="nav-label">Features</span></a></li>
 
       <li class="nav-group" data-group="pay">
@@ -76,7 +77,6 @@
           <span class="nav-chevron">▸</span>
         </button>
         <ul class="nav-sublinks">
-          <li><a href="#" class="nav-link" data-view="whos-in"><span class="nav-icon">🏪</span><span class="nav-label">Who's In</span></a></li>
           <li><a href="#" class="nav-link" data-view="people"><span class="nav-icon">👥</span><span class="nav-label">People</span></a></li>
           <li><a href="#" class="nav-link" data-view="team-calendar"><span class="nav-icon">🗓️</span><span class="nav-label">Team Calendar</span></a></li>
           <li><a href="#" class="nav-link" data-view="leaderboard"><span class="nav-icon">🏆</span><span class="nav-label">Leaderboard</span></a></li>
@@ -234,13 +234,13 @@
   <script src="/js/clockQueue.js?v=1" defer data-core></script>
   <script src="/js/netStatus.js?v=1" defer data-core></script>
   <script src="/js/utils.js?v=20260821b" defer data-core></script>
-  <script src="/js/shifts.js?v=20260708a" defer></script>
+  <script src="/js/shifts.js?v=20261130a" defer></script>
   <script src="/js/calendar.js?v=20260629a" defer></script>
   <script src="/js/payslips.js?v=20260817a" defer></script>
   <script src="/js/reports.js?v=20260714a" defer></script>
   <script src="/js/import.js?v=20260714a" defer></script>
   <script src="/js/leave.js?v=20260817b" defer></script>
-  <script src="/js/settings.js?v=20260821a" defer></script>
+  <script src="/js/settings.js?v=20261130a" defer></script>
   <script src="/js/export.js?v=20260821a" defer></script>
   <script src="/js/notes.js?v=20260624d" defer></script>
   <script src="/js/leaderboard.js?v=20260624d" defer></script>
@@ -257,10 +257,10 @@
   <script src="/js/insights.js?v=20260711c" defer></script>
   <script src="/js/whosin.js?v=20260714b" defer></script>
   <script src="/js/audit.js?v=20260710a" defer></script>
-  <script src="/js/rotaHistory.js?v=1" defer></script>
+  <script src="/js/rotaHistory.js?v=2" defer></script>
   <script src="/js/notifications.js?v=20260817b" defer></script>
-  <script src="/js/clockInOut.js?v=20260711a" defer></script>
-  <script src="/js/dashboard.js?v=20260821a" defer data-core></script>
+  <script src="/js/clockInOut.js?v=20261130a" defer></script>
+  <script src="/js/dashboard.js?v=20261130a" defer data-core></script>
   <script src="/js/key.js?v=20260711a" defer></script>
 
   <!-- V3.0 Features. v3core.js must come first — it defines the V3 namespace and
@@ -294,7 +294,7 @@
   <script src="/js/v5/privacy.js?v=20260903a" defer></script>
   <script src="/js/v5/tracker.js?v=20260903a" defer data-core></script>
 
-  <script src="/js/navCustomise.js?v=20260902a" defer data-core></script>
+  <script src="/js/navCustomise.js?v=20261130a" defer data-core></script>
   <script src="/js/dateInputs.js?v=20261106a" defer data-core></script>
   <script src="/js/quickSearch.js?v=1" defer data-core></script>
   <script src="/js/app.js?v=20260821d" defer data-core></script>

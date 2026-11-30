@@ -312,7 +312,7 @@ const ClockInOutView = {
     const diff = this._timeDiffMins(hhmm, this.shift?.start_time);
     // Prompt when outside the clock-in early/late window
     let note = null;
-    if (diff > this._thr('in','late') || diff < -this._thr('in','early')) {
+    if (diff > this._thr('in','late') || diff < -DashboardView.earlyInAskMins()) {
       note = await this._promptReason(diff, false);
     }
     // Ask for the GPS fix in parallel with the clock-in itself rather than

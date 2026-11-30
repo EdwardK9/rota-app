@@ -415,18 +415,23 @@ const DashboardView = {
           const ce = clockToday?.entry || null;
           const last = clockToday?.lastEntry || null;
           const waiting = e => e && e.pending ? ' <span class="dash-clock-pending">⏳ waiting to send</span>' : '';
+          // On a phone the button sits at the bottom of a card that grows during a
+          // shift (weather, pay counter, colleagues, notes), so it could end up below
+          // the fold. When it matters — clocked in, or the shift is today — it is
+          // pinned above the tab bar instead (see .dash-clock-float in theme.css).
+          const float = ce || isToday ? ' dash-clock-float' : '';
           if (ce) {
-            return `<div class="dash-clock-status">
+            return `<div class="dash-clock-status${float}">
               <span class="dash-clock-in-time">🟢 Clocked in at ${ce.clocked_in}${waiting(ce)}</span>
               <button class="btn btn-clock-out" onclick="DashboardView.clockOut()">Clock Out</button>
             </div>`;
           } else if (last && last.clocked_out) {
-            return `<div class="dash-clock-status">
+            return `<div class="dash-clock-status${float}">
               <span class="dash-clock-done">✓ Last clocked out at ${last.clocked_out}${waiting(last)}</span>
               <button class="btn btn-clock-in" onclick="DashboardView.clockIn()">Start Next Shift</button>
             </div>`;
           } else {
-            return `<div class="dash-clock-status">
+            return `<div class="dash-clock-status${float}">
               <button class="btn btn-clock-in" onclick="DashboardView.clockIn()">Clock In</button>
             </div>`;
           }
@@ -479,6 +484,14 @@ const DashboardView = {
       ?? 5;
     return parseInt(v, 10) || 0;
   },
+
+  // Clocking in a little early is normal (getting changed, a coffee), so the
+  // "why are you early?" question waits until you're more than 15 minutes
+  // early — or more than the Settings threshold, if that's set higher. Under
+  // that it still counts as early in the stats; it just doesn't ask.
+  // (Shared with the Clock In/Out page, which loads later.)
+  EARLY_IN_ASK_MINS: 15,
+  earlyInAskMins() { return Math.max(this._thr('in', 'early'), this.EARLY_IN_ASK_MINS); },
 
   _timeDiffMins(actualHHMM, scheduledHHMM) {
     if (!actualHHMM || !scheduledHHMM) return 0;
@@ -564,7 +577,7 @@ const DashboardView = {
     const schedStart = clockData?.shift?.start_time || null;
     const diff = this._timeDiffMins(hhmm, schedStart);
     let note = null;
-    if (diff > this._thr('in','late') || diff < -this._thr('in','early')) note = await this._promptReason(diff);
+    if (diff > this._thr('in','late') || diff < -this.earlyInAskMins()) note = await this._promptReason(diff);
     // Same as the dedicated Clock In/Out page: fire in parallel with the clock-in
     // itself so a slow/refused GPS fix never delays it.
     const fix = typeof V5Tracker !== 'undefined' ? V5Tracker.clockLocation('in') : null;
@@ -639,7 +652,7 @@ const DashboardView = {
         <div style="display:flex;flex-direction:column;gap:8px" id="dashBreakOpts">
           ${scheduledMins ? `
           <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--border)">
-            <input type="radio" name="dashBreak" value="full" style="accent-color:var(--primary)" checked />
+            <input type="radio" name="dashBreak" value="full" style="accent-color:var(--primary)" />
             <span style="font-size:14px">Full break (${scheduledMins} min)</span>
           </label>
           <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--border)">
@@ -647,7 +660,7 @@ const DashboardView = {
             <span style="font-size:14px">Shorter break…</span>
           </label>` : ''}
           <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--border)">
-            <input type="radio" name="dashBreak" value="none" style="accent-color:var(--primary)" ${!scheduledMins ? 'checked' : ''} />
+            <input type="radio" name="dashBreak" value="none" style="accent-color:var(--primary)" checked />
             <span style="font-size:14px">No break taken</span>
           </label>
         </div>
@@ -668,7 +681,7 @@ const DashboardView = {
       );
       document.getElementById('dashBreakSkip').addEventListener('click', () => { Modal.close(); resolve(null); });
       document.getElementById('dashBreakConfirm').addEventListener('click', () => {
-        const selected = document.querySelector('input[name="dashBreak"]:checked')?.value || 'full';
+        const selected = document.querySelector('input[name="dashBreak"]:checked')?.value || 'none';
         let break_taken = selected, break_taken_minutes;
         if (selected === 'full')         break_taken_minutes = scheduledMins;
         else if (selected === 'partial') break_taken_minutes = parseInt(document.getElementById('dashPartialMins').value, 10) || Math.floor(scheduledMins / 2);

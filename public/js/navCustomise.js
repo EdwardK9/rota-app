@@ -29,8 +29,40 @@ const NavCustomise = {
       if (raw) saved = JSON.parse(raw);
     } catch (_) { /* corrupt layout — fall back to the default */ }
     this._saved = Array.isArray(saved) ? saved : null;
+    this._applyPins(settings || {});
     this._model = this._merge(this._saved);
     this._render();
+  },
+
+  // Tabs promoted to the top level of the default menu after layouts could be
+  // saved. A saved layout would otherwise keep them tucked in their old group,
+  // so each is moved once, to just above Features. Done once per tab, and
+  // remembered, so moving it back afterwards sticks.
+  PINS: [{ view: 'whos-in', flag: '_nav_pinned_whos_in', before: 'v3-hub' }],
+
+  _applyPins(settings) {
+    const todo = this.PINS.filter(p => !settings[p.flag]);
+    if (!todo.length) return;
+    const flags = Object.fromEntries(todo.map(p => [p.flag, '1']));
+    if (!this._saved) { API.saveSettings(flags).catch(() => {}); return; }   // default menu already has them
+    let changed = false;
+    for (const p of todo) {
+      if (this._saved.some(e => e && e.type === 'link' && e.view === p.view)) continue;    // already top level
+      for (const e of this._saved) {
+        if (e && e.type === 'group' && Array.isArray(e.items)) {
+          const before = e.items.length;
+          e.items = e.items.filter(v => (typeof v === 'string' ? v : v?.view) !== p.view);
+          if (e.items.length !== before) changed = true;
+        }
+      }
+      let at = this._saved.findIndex(e => e && e.type === 'link' && e.view === p.before);
+      if (at < 0) at = this._saved.findIndex(e => e && e.type === 'group');
+      if (at < 0) at = this._saved.length;
+      this._saved.splice(at, 0, { type: 'link', view: p.view });
+      changed = true;
+    }
+    const save = changed ? { ...flags, [this.KEY]: JSON.stringify(this._saved) } : flags;
+    API.saveSettings(save).catch(() => {});
   },
 
   // The static markup, read once, as { entries, views, groupOf }

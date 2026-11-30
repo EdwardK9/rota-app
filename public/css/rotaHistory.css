@@ -48,7 +48,7 @@
 .rh-grid th.rh-person, .rh-grid td.rh-person {
   width: 110px; position: sticky; left: 0; z-index: 1; background: var(--card-bg); font-weight: 600;
 }
-.rh-grid th.rh-hours, .rh-grid td.rh-hours { width: 92px; text-align: right; }
+.rh-grid th.rh-hours, .rh-grid td.rh-hours { width: 112px; text-align: right; }
 .rh-grid .rh-today { background: rgba(255,214,0,.07); }
 
 /* one shift */
@@ -71,6 +71,37 @@
 .rh-chip.rh-changed { border-left-color: var(--warning); background: rgba(245,158,11,.08); }
 .rh-chip.rh-plain   { border-left-color: var(--border); }
 .rh-chip:has(.rh-tag-added):not(.rh-removed):not(.rh-changed) { border-left-color: var(--success); background: rgba(16,185,129,.07); }
+
+/* hours gained / lost on one shift */
+.rh-dh { display: inline-block; text-decoration: none; font-size: .7rem; font-weight: 700; padding: 0 5px; border-radius: 999px; white-space: nowrap; }
+.rh-dh-up   { background: rgba(16,185,129,.16); color: var(--success); }
+.rh-dh-down { background: rgba(239,68,68,.16);  color: var(--danger); }
+
+/* hours column: gained / lost / net */
+.rh-gl { font-size: .74rem; font-weight: 600; white-space: nowrap; }
+.rh-ledger-btn {
+  margin-top: 3px; border: 0; background: none; padding: 0; cursor: pointer; font: inherit;
+  font-size: .74rem; color: var(--info); text-decoration: underline;
+}
+.rh-pill-same { background: rgba(127,127,127,.14); color: var(--text-muted); }
+
+/* the hours ledger: start, each action with its gains and losses, now */
+.rh-ledger-card { margin-bottom: 14px; padding: 10px 14px; }
+.rh-led-title { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.rh-led-sum { display: flex; flex-wrap: wrap; gap: 6px; }
+.rh-led-row {
+  display: grid; grid-template-columns: minmax(130px, 200px) minmax(0, 1fr) auto; gap: 4px 14px; align-items: start;
+  padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .85rem;
+}
+.rh-led-row:last-child { border-bottom: 0; }
+.rh-led-edge { grid-template-columns: 1fr auto; }
+.rh-led-when { color: var(--text); line-height: 1.35; }
+.rh-led-items { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rh-led-item { max-width: 460px; display: flex; justify-content: space-between; gap: 10px; line-height: 1.35; }
+.rh-led-k { font-size: .75rem; font-weight: 600; }
+.rh-led-d { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rh-led-total { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; display: flex; gap: 8px; justify-content: flex-end; align-items: baseline; }
+.rh-led-net { padding: 0 6px; border-radius: 999px; background: rgba(127,127,127,.1); }
 
 /* the dialog that tells one shift's story */
 .rh-story .rh-logrow:first-child { padding-top: 0; }
@@ -95,4 +126,6 @@
   .rh-grid { min-width: 760px; }
   .rh-grid th.rh-person, .rh-grid td.rh-person { width: 78px; font-size: .78rem; }
   .rh-logrow { flex-wrap: wrap; }
+  .rh-led-row { grid-template-columns: 1fr auto; }
+  .rh-led-row:not(.rh-led-edge) .rh-led-when { grid-column: 1 / -1; font-weight: 600; }
 }

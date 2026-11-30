@@ -495,6 +495,7 @@ The app can send push notifications to your phone using [ntfy](https://ntfy.sh) 
 - **Original** — each person's week as first added. **Now** — today's rota, with a tag on anything added or changed late.
 - **Log** — a list of every change, newest first, with where it came from (Rotageek sync, a team screenshot import, edited in the app…) and, for your own shifts, the reason ("Removed — no longer in Rotageek").
 - Click any shift for its full timeline: added, every change with before and after, removed.
+- **Hours gained and lost.** Every shift that is worth more or less than it was carries a badge (*+1h*, *−0.5h*). Above the grid, *Your hours this week, change by change* lists each change in the order it happened, grouped by the action that made it (a sync, an import, an edit), with what it gained or lost and a running total — so "lost 1.5h on a swap, got 1.75h back, then lost an hour when two shifts were cut by 30 minutes" reads as exactly that. The Hours column shows gained, lost and net for everyone; **how?** opens the same breakdown for any person.
 
 **How it works.** SQLite triggers on `shifts` and `colleague_shifts` record every insert, update and delete into `rota_history`, whichever code path made it (imports, syncs, bulk deletes, hand edits, restores), so nothing has to remember to log. `rotaHistoryCore.js` replays that log; it has no database dependency and is covered by `test/rota-history.test.js`.
 
