@@ -490,7 +490,7 @@ The app can send push notifications to your phone using [ntfy](https://ntfy.sh) 
 
 **Tools → Past Rota.** Pick a week and see how it has changed since it was first put on the rota — for your own shifts and for the team.
 
-- **Changes** — each shift with a tag saying what happened to it and when: *added 9 Nov*, *removed 9 Nov*, *changed 5 Nov · was 09:00–17:00*. The header says when the main rota was added ("Main rota added Sun 1 Nov"), so only the exceptions are tagged. The Hours column shows each person's hours now against how they were first rostered.
+- **Changes** — every shift that was changed or removed lists each version it has been, oldest first, with the day it became that and what it did to the hours (*2 Nov 14:00–19:15 · 28 Nov 12:00–19:15 +2h · 29 Nov 14:00–19:15 −2h, back to the original*), so nothing in between is hidden. New shifts say *added 9 Nov*. The header says when the main rota was added ("Main rota added Sun 1 Nov"), so only the exceptions are tagged. The Hours column shows each person's hours now against how they were first rostered.
 - **As at a date** — the rota as it stood at the end of any past day ("1 week ago", "2 weeks ago", or pick one). Shifts that were later removed or changed say so.
 - **Original** — each person's week as first added. **Now** — today's rota, with a tag on anything added or changed late.
 - **Log** — a list of every change, newest first, with where it came from (Rotageek sync, a team screenshot import, edited in the app…) and, for your own shifts, the reason ("Removed — no longer in Rotageek").

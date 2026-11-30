@@ -237,6 +237,10 @@ const RotaHistoryView = {
   renderWeek() {
     const d = this.data, mode = this.mode, now = Date.parse(d.now);
     const main = this.mainDay(d.versions);
+    // Each person's own "main" day: your shifts can come from a Rotageek sync weeks
+    // before the team's rota is uploaded, and shouldn't all read as "added late".
+    const mainOf = {};
+    for (const p of d.people) mainOf[p.key] = this.mainDay(d.versions.filter(v => v.person === p.key)) || main;
     const orig = this.originalAt(d.versions);
     const asAtT = Math.min(this.endOfDay(this.asAt), now);
     const thenT = p => mode === 'asat' ? asAtT : orig[p];     // "then" for the hours column and summary
@@ -254,18 +258,21 @@ const RotaHistoryView = {
       if (mode === 'changes' || mode === 'now') {
         if (v.to && (mode === 'now' || v.to_op === 'update')) continue;    // gone / replaced by a newer version
         if (replacedBy) continue;                                          // drawn as the replacement's "changed"
-        // What this shift was at "then" — several edits since read as one change from that
+        // What this shift was at "then"
         const was = mode === 'changes' ? this.chainOf(v).find(x => this.alive(x, thenT(v.person))) : null;
-        const wasOther = was && was.id !== v.id ? was : null;
-        if (v.to_op === 'delete') { status = 'removed'; tags.push({ k: 'removed', t: `removed ${this.fmtShort(this.dayOf(v.to))}` }); }
-        else if (v.from_op === 'update') { status = 'changed'; tags.push({ k: 'changed', t: this.changedText(v, wasOther) }); }
-        else if (replaces) { status = 'changed'; tags.push({ k: 'changed', t: this.changedText({ ...v, prev: replaces }, wasOther) }); }
-        if (addedDay && addedDay !== main && !replaces) tags.unshift({ k: 'added', t: `added ${this.fmtShort(addedDay)}` });
+        if (v.to_op === 'delete') status = 'removed';
+        else if (v.from_op === 'update' || replaces) status = 'changed';
+        if (mode === 'now') {
+          if (status === 'removed') tags.push({ k: 'removed', t: `removed ${this.fmtShort(this.dayOf(v.to))}` });
+          else if (v.from_op === 'update') tags.push({ k: 'changed', t: this.changedText(v) });
+          else if (replaces) tags.push({ k: 'changed', t: this.changedText({ ...v, prev: replaces }) });
+        }
+        if (addedDay && addedDay !== mainOf[v.person] && !replaces) tags.unshift({ k: 'added', t: `added ${this.fmtShort(addedDay)}` });
         if (mode === 'changes') delta = v.to_op === 'delete' ? (was ? -this.h(was) : 0) : this.h(v) - (was ? this.h(was) : 0);
       } else {
         const t = mode === 'asat' ? asAtT : orig[v.person];
         if (!this.alive(v, t)) continue;
-        if (addedDay && addedDay !== main) tags.push({ k: 'added', t: `added ${this.fmtShort(addedDay)}` });
+        if (addedDay && addedDay !== mainOf[v.person]) tags.push({ k: 'added', t: `added ${this.fmtShort(addedDay)}` });
         if (v.from_op === 'update') tags.push({ k: 'changed', t: this.changedText(v) });
         const nx = replacedBy || (v.to_op === 'update' ? v.next : null);
         if (v.to_op === 'delete' && !replacedBy) { status = 'removed'; tags.push({ k: 'removed', t: `later removed ${this.fmtShort(this.dayOf(v.to))}` }); }
@@ -285,7 +292,10 @@ const RotaHistoryView = {
         const chain = this.chainOf(v, true), last = chain[chain.length - 1];
         delta = (last.to ? 0 : this.h(last)) - this.h(v);
       }
-      shown.push({ v, status, tags, delta });
+      // Every version this shift went through, so nothing in between is hidden
+      const trail = mode === 'now' ? null : this.trail(v);
+      if (trail) tags.splice(0, tags.length, ...tags.filter(x => x.k === 'added' && trail.length < 2));
+      shown.push({ v, status, tags, delta, trail });
     }
 
     // Hours per person: now vs then
@@ -313,9 +323,10 @@ const RotaHistoryView = {
       <div class="rh-info">
         <div>
           ${main ? `<strong>Main rota added ${this.fmtDay(main)}</strong>` : '<strong>Nothing on the rota this week</strong>'}
+          ${main && mainOf.me && mainOf.me !== main ? ` · <strong>your shifts added ${this.fmtDay(mainOf.me)}</strong>` : ''}
           ${main && mode === 'asat' ? ` · showing the rota as it stood at the end of <strong>${this.fmtDay(this.asAt)}</strong>` : ''}
           ${main && mode === 'original' ? ' · showing each person’s week as first added' : ''}
-          ${main && mode === 'changes' ? ' · tags show what happened to each shift and when' : ''}
+          ${main && mode === 'changes' ? ' · each changed shift lists every version it has been, oldest first' : ''}
         </div>
         ${since && main ? `<div class="rh-summary">
             ${sinceLabel}:
@@ -394,6 +405,42 @@ const RotaHistoryView = {
       for (let r = rep.by.get(chain[chain.length - 1].id); r && !chain.includes(r); r = rep.by.get(chain[chain.length - 1].id)) chain = [...chain, ...rowChain(r)];
     }
     return chain;
+  },
+
+  /**
+   * Every version a shift has been, oldest first, with when it became that and
+   * what it did to the hours — or null for a shift that was never changed or
+   * removed. The version on screen is marked; a shift removed at the end gets
+   * a final "removed" step.
+   */
+  trail(v) {
+    const chain = this.chainOf(v, true), last = chain[chain.length - 1];
+    const removed = last.to_op === 'delete';
+    if (chain.length < 2 && !removed) return null;
+    const first = chain[0];
+    const what = x => (x.shift_type === 'leave' ? 'Leave' : x.shift_type === 'all_day' ? 'All day' : this.range(x));
+    const lines = chain.map((x, i) => {
+      const p = chain[i - 1];
+      return {
+        day: this.fmtShort(this.dayOf(x.from)),
+        text: (x.date !== v.date ? this.fmtDay(x.date) + ' ' : '') + what(x),
+        delta: p ? this.h(x) - this.h(p) : null,
+        first: i === 0,
+        back: i > 0 && i === chain.length - 1 && x.date === first.date && what(x) === what(first) && chain.length > 2,
+        cur: x === v,
+      };
+    });
+    if (removed) lines.push({ day: this.fmtShort(this.dayOf(last.to)), text: 'removed', delta: -this.h(last), removed: true });
+    return lines;
+  },
+
+  trailHtml(lines) {
+    return `<div class="rh-trail">${lines.map(l => `
+      <div class="rh-tr${l.cur ? ' rh-tr-cur' : ''}${l.removed ? ' rh-tr-rm' : ''}">
+        <span class="rh-tr-day">${esc(l.day)}</span>
+        <span class="rh-tr-what">${esc(l.text)}</span>${l.delta != null && Math.abs(l.delta) >= 0.005
+          ? `<span class="rh-dh ${l.delta > 0 ? 'rh-dh-up' : 'rh-dh-down'}">${this.signed(l.delta)}</span>` : ''}${l.back ? '<span class="rh-tr-note">back to the original</span>' : ''}
+      </div>`).join('')}</div>`;
   },
 
   /**
@@ -522,10 +569,11 @@ const RotaHistoryView = {
     const extra = [v.absence_type ? v.absence_type : null, v.store ? `@ ${v.store}` : null].filter(Boolean).join(' · ');
     return `
       <div class="rh-chip rh-${s.status}" tabindex="0" role="button" data-id="${esc(v.id)}">
-        <div class="rh-time">${esc(title)}${v.hours && v.person === 'me' ? ` <span class="rh-h">${this.hrs(v.hours)}</span>` : ''}${Math.abs(s.delta || 0) >= 0.005
+        <div class="rh-time">${esc(title)}${v.hours && v.person === 'me' ? ` <span class="rh-h">${this.hrs(v.hours)}</span>` : ''}${Math.abs(s.delta || 0) >= 0.005 && (!s.trail || s.trail.filter(l => l.delta != null).length > 1)
           ? ` <span class="rh-dh ${s.delta > 0 ? 'rh-dh-up' : 'rh-dh-down'}" title="${this.mode === 'changes' ? 'Hours now compared with then' : 'What this shift is worth now compared with then'}">${this.signed(s.delta)}</span>` : ''}</div>
         ${extra ? `<div class="rh-extra">${esc(extra)}</div>` : ''}
         ${s.tags.map(t => `<div class="rh-tag rh-tag-${t.k}">${esc(t.t)}</div>`).join('')}
+        ${s.trail ? this.trailHtml(s.trail) : ''}
       </div>`;
   },
 

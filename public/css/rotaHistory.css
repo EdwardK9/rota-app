@@ -77,6 +77,15 @@
 .rh-dh-up   { background: rgba(16,185,129,.16); color: var(--success); }
 .rh-dh-down { background: rgba(239,68,68,.16);  color: var(--danger); }
 
+/* a shift's trail: every version it has been, oldest first */
+.rh-trail { margin-top: 4px; padding-top: 3px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 1px; }
+.rh-tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; font-size: .7rem; line-height: 1.4; color: var(--text-muted); }
+.rh-tr-day { white-space: nowrap; font-size: .66rem; opacity: .85; min-width: 3.3em; }
+.rh-tr-what { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rh-tr-cur { color: var(--text); font-weight: 600; }
+.rh-tr-rm .rh-tr-what { color: var(--danger); }
+.rh-tr-note { font-size: .64rem; font-weight: 400; opacity: .8; font-style: italic; white-space: nowrap; }
+
 /* hours column: gained / lost / net */
 .rh-gl { font-size: .74rem; font-weight: 600; white-space: nowrap; }
 .rh-ledger-btn {
