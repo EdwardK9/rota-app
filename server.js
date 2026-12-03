@@ -1805,8 +1805,33 @@ async function runDbBackup(reason) {
 //   GITHUB_BACKUP_PATH   folder within the repo (default "backups")
 function ghBackupSetting(key, envVar, fallback) {
   const row = db.prepare('SELECT value FROM settings WHERE key=?').get(`github_backup_${key}`);
-  if (row && row.value) return row.value;
-  return process.env[envVar] || fallback || '';
+  const value = (row && row.value) || process.env[envVar] || fallback || '';
+  return key === 'repo' ? normaliseGithubRepo(value) : value;
+}
+
+// Accept the repo however it was pasted — "owner/repo", the browser URL
+// (https://github.com/owner/repo), the clone URL (…/repo.git, git@github.com:owner/repo)
+// — and reduce it to the "owner/repo" the API needs.
+function normaliseGithubRepo(raw) {
+  let r = String(raw || '').trim();
+  r = r.replace(/^git@github\.com:/i, '')
+       .replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '')
+       .replace(/[?#].*$/, '')
+       .replace(/\/+$/, '')
+       .replace(/\.git$/i, '');
+  const parts = r.split('/').filter(Boolean);
+  return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : r;
+}
+
+// GitHub calls get a deadline so a stalled connection fails with a clear
+// message instead of hanging until something upstream gives up.
+function githubFetch(url, opts = {}, ms = 60000) {
+  return fetch(url, { ...opts, signal: AbortSignal.timeout(ms) }).catch(e => {
+    if (e.name === 'TimeoutError' || e.name === 'AbortError') {
+      throw new Error(`GitHub didn't answer within ${Math.round(ms / 1000)}s — try again, or check this server can reach api.github.com`);
+    }
+    throw new Error(`Couldn't reach GitHub (${e.cause?.code || e.message})`);
+  });
 }
 
 function githubBackupConfigured() {
@@ -1847,29 +1872,29 @@ async function pushDbBackupToGitHub(localFilePath, name) {
 
   // Look up the existing file's sha (needed to update rather than create)
   let sha;
-  const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}`, { headers });
+  const getRes = await githubFetch(`${apiBase}?ref=${encodeURIComponent(branch)}`, { headers });
   if (getRes.ok) sha = (await getRes.json()).sha;
   else if (getRes.status !== 404) throw await githubBackupError(getRes, 'lookup');
 
   const content = fs.readFileSync(localFilePath).toString('base64');
-  const putRes = await fetch(apiBase, {
+  const putRes = await githubFetch(apiBase, {
     method: 'PUT',
     headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({ message: `Backup ${name}`, content, branch, sha }),
-  });
+  }, 5 * 60000);
   if (!putRes.ok) throw await githubBackupError(putRes, 'push');
   const pushed = await putRes.json().catch(() => ({}));
   const result = { url: pushed?.content?.html_url || null };
 
   // Mirror local retention: keep only the newest BACKUP_KEEP files in the repo folder
-  const listRes = await fetch(`https://api.github.com/repos/${repo}/contents/${dir}?ref=${encodeURIComponent(branch)}`, { headers });
+  const listRes = await githubFetch(`https://api.github.com/repos/${repo}/contents/${dir}?ref=${encodeURIComponent(branch)}`, { headers });
   if (!listRes.ok) return result;
   const remoteFiles = (await listRes.json())
     .filter(f => f.type === 'file' && BACKUP_NAME_RE.test(f.name))
     .sort((a, b) => a.name.localeCompare(b.name));
   while (remoteFiles.length > BACKUP_KEEP) {
     const old = remoteFiles.shift();
-    await fetch(`https://api.github.com/repos/${repo}/contents/${dir}/${old.name}`, {
+    await githubFetch(`https://api.github.com/repos/${repo}/contents/${dir}/${old.name}`, {
       method: 'DELETE',
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: `Prune old backup ${old.name}`, sha: old.sha, branch }),
@@ -1918,7 +1943,7 @@ app.get('/api/db-backups/github-settings', (req, res) => {
 app.post('/api/db-backups/github-settings', (req, res) => {
   const { repo, token, branch, path: repoPath } = req.body || {};
   const upsert = db.prepare('INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
-  upsert.run('github_backup_repo', String(repo || ''));
+  upsert.run('github_backup_repo', normaliseGithubRepo(repo));
   upsert.run('github_backup_branch', String(branch || ''));
   upsert.run('github_backup_path', String(repoPath || ''));
   if (token) upsert.run('github_backup_token', String(token));
@@ -1949,7 +1974,9 @@ app.post('/api/db-backups/github-push', async (req, res) => {
   }
   try {
     const result = await runDbBackup('manual GitHub');
-    if (!result.github?.ok) return res.status(502).json({ error: result.github?.error || 'GitHub push failed', file: result.name });
+    // Answered with 200 + ok:false rather than a 5xx: a reverse proxy in front of
+    // the app can replace a 502's body with its own page, hiding the real reason.
+    if (!result.github?.ok) return res.json({ ok: false, error: result.github?.error || 'GitHub push failed', file: result.name });
     res.json({
       ok: true,
       file: result.name,

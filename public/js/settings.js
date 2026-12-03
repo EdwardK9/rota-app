@@ -1096,6 +1096,7 @@ const SettingsView = {
     if (status) status.textContent = 'Backing up and pushing to GitHub…';
     try {
       const r = await API.post('/api/db-backups/github-push', {});
+      if (!r.ok) throw new Error(r.error || 'GitHub push failed');
       if (status) {
         status.innerHTML = `✓ Pushed ${esc(r.file)} to ${esc(r.repo)} (${esc(r.branch)})`
           + (r.url && /^https:\/\/github\.com\//.test(r.url) ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">view on GitHub</a>` : '');
