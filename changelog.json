@@ -1,7 +1,13 @@
 {
-  "generated_at": "2026-12-03T13:21:56.646Z",
-  "commit": "2cd628d",
+  "generated_at": "2026-12-03T13:29:59.777Z",
+  "commit": "a826673",
   "entries": [
+    {
+      "version": "8.3.3",
+      "date": "2026-12-03",
+      "summary": "GitHub backup accepts the repo URL, and shows the real error",
+      "details": "Pasting the repo's browser URL (https://github.com/owner/repo) into the Repo\nfield built an API address GitHub couldn't match, so every push failed. The\nrepo is now reduced to \"owner/repo\" whatever form it was pasted in (browser\nURL, .git clone URL, git@ SSH form, a /tree/... link), both when saving and\nwhen reading a value saved by an earlier version, so no re-save is needed.\n\nThat failure also showed up as \"The request timed out. This usually happens\nwith a very large date range\", which was nothing to do with it: the push\nendpoint answered with a 502, and the reverse proxy in front of the app\nreplaced the body with its own page, so the client fell back to its generic\ntimeout text. It now answers 200 with ok:false and the actual reason.\n\nGitHub calls also get a deadline (60s, or 5 minutes for the upload) so a\nstalled connection fails with a clear message instead of hanging."
+    },
     {
       "version": "8.3.2",
       "date": "2026-12-03",
