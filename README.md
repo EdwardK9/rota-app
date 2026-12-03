@@ -463,7 +463,7 @@ Easiest way: go to **Settings → Backup & Restore → Offsite backup (GitHub)**
 | Branch | no | Branch to commit to (default `main`) |
 | Folder | no | Folder within the repo (default `backups`) |
 
-Click **Save** — no restart needed. "Back up now" will push immediately, and the repo folder mirrors the same 14-backup retention as the local copy.
+Click **Save** — no restart needed. To check it works, click **☁️ Push to GitHub now** at the bottom of that card: it takes a fresh backup, pushes it straight away, and shows either a link to the file on GitHub or the exact error (bad token, wrong repo name, missing branch…). "Back up now" also pushes immediately, and the repo folder mirrors the same 14-backup retention as the local copy.
 
 Alternatively, the same four values can be set as environment variables (`GITHUB_BACKUP_REPO`, `GITHUB_BACKUP_TOKEN`, `GITHUB_BACKUP_BRANCH`, `GITHUB_BACKUP_PATH` — see the commented-out example in `docker-compose.yml`); a value entered in Settings always takes priority over the matching env var.
 

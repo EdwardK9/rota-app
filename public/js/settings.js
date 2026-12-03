@@ -368,6 +368,13 @@ const SettingsView = {
                 <button class="btn btn-ghost" id="ghBackupClearBtn">Clear</button>
                 <span id="ghBackupSaveStatus" style="font-size:13px;color:var(--text-muted)"></span>
               </div>
+              <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px">
+                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                  <button class="btn btn-ghost" id="ghBackupPushBtn">☁️ Push to GitHub now</button>
+                  <span id="ghBackupPushStatus" style="font-size:13px;color:var(--text-muted)"></span>
+                </div>
+                <div class="form-hint" style="margin-top:6px">Takes a fresh backup and pushes it straight away, so you can check it's working. Uses the saved settings — click Save first if you've changed anything.</div>
+              </div>
             </div>
           </div>
         </div>
@@ -648,6 +655,7 @@ const SettingsView = {
     document.getElementById('dbBackupRunBtn')?.addEventListener('click', () => this.runDbBackup());
     document.getElementById('ghBackupSaveBtn')?.addEventListener('click', () => this.saveGithubBackupSettings());
     document.getElementById('ghBackupClearBtn')?.addEventListener('click', () => this.clearGithubBackupSettings());
+    document.getElementById('ghBackupPushBtn')?.addEventListener('click', () => this.pushGithubBackupNow());
 
     // Restore — file picker
     document.getElementById('restoreFileInput').addEventListener('change', e => {
@@ -1078,6 +1086,25 @@ const SettingsView = {
       this.populateGithubBackupSettings();
     } catch (e) {
       if (status) status.textContent = 'Save failed: ' + e.message;
+    }
+  },
+
+  async pushGithubBackupNow() {
+    const btn = document.getElementById('ghBackupPushBtn');
+    const status = document.getElementById('ghBackupPushStatus');
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = 'Backing up and pushing to GitHub…';
+    try {
+      const r = await API.post('/api/db-backups/github-push', {});
+      if (status) {
+        status.innerHTML = `✓ Pushed ${esc(r.file)} to ${esc(r.repo)} (${esc(r.branch)})`
+          + (r.url && /^https:\/\/github\.com\//.test(r.url) ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">view on GitHub</a>` : '');
+      }
+      this.renderDbBackups();
+    } catch (e) {
+      if (status) status.textContent = '✗ ' + e.message;
+    } finally {
+      if (btn) btn.disabled = false;
     }
   },
 

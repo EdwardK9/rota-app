@@ -1784,8 +1784,8 @@ async function runDbBackup(reason) {
   let github = null;
   if (githubBackupConfigured()) {
     try {
-      await pushDbBackupToGitHub(path.join(BACKUP_DIR, name), name);
-      github = { ok: true };
+      const pushed = await pushDbBackupToGitHub(path.join(BACKUP_DIR, name), name);
+      github = { ok: true, url: pushed?.url || null };
       console.log(`[Backup] ${reason} backup pushed to GitHub: ${name}`);
     } catch (e) {
       github = { ok: false, error: e.message };
@@ -1821,6 +1821,22 @@ function githubBackupHeaders() {
   };
 }
 
+// Turn a failed GitHub API response into a short, readable error with a hint
+// for the usual setup mistakes.
+async function githubBackupError(res, what) {
+  const body = await res.text();
+  let msg = body;
+  try { msg = JSON.parse(body).message || body; } catch (_) { /* not JSON */ }
+  const hint = {
+    401: 'check the token is correct and hasn\'t expired',
+    403: 'the token needs "contents: write" on this repo',
+    404: 'check the repo name, and that the token can see that repo',
+    409: 'check the branch exists',
+    422: 'check the branch and folder names',
+  }[res.status];
+  return new Error(`GitHub ${what} failed (${res.status} ${String(msg).trim().slice(0, 200)})${hint ? ` — ${hint}` : ''}`);
+}
+
 async function pushDbBackupToGitHub(localFilePath, name) {
   const repo = ghBackupSetting('repo', 'GITHUB_BACKUP_REPO');
   const branch = ghBackupSetting('branch', 'GITHUB_BACKUP_BRANCH', 'main');
@@ -1833,7 +1849,7 @@ async function pushDbBackupToGitHub(localFilePath, name) {
   let sha;
   const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}`, { headers });
   if (getRes.ok) sha = (await getRes.json()).sha;
-  else if (getRes.status !== 404) throw new Error(`GitHub lookup failed: ${getRes.status} ${await getRes.text()}`);
+  else if (getRes.status !== 404) throw await githubBackupError(getRes, 'lookup');
 
   const content = fs.readFileSync(localFilePath).toString('base64');
   const putRes = await fetch(apiBase, {
@@ -1841,11 +1857,13 @@ async function pushDbBackupToGitHub(localFilePath, name) {
     headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({ message: `Backup ${name}`, content, branch, sha }),
   });
-  if (!putRes.ok) throw new Error(`GitHub push failed: ${putRes.status} ${await putRes.text()}`);
+  if (!putRes.ok) throw await githubBackupError(putRes, 'push');
+  const pushed = await putRes.json().catch(() => ({}));
+  const result = { url: pushed?.content?.html_url || null };
 
   // Mirror local retention: keep only the newest BACKUP_KEEP files in the repo folder
   const listRes = await fetch(`https://api.github.com/repos/${repo}/contents/${dir}?ref=${encodeURIComponent(branch)}`, { headers });
-  if (!listRes.ok) return;
+  if (!listRes.ok) return result;
   const remoteFiles = (await listRes.json())
     .filter(f => f.type === 'file' && BACKUP_NAME_RE.test(f.name))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -1857,6 +1875,7 @@ async function pushDbBackupToGitHub(localFilePath, name) {
       body: JSON.stringify({ message: `Prune old backup ${old.name}`, sha: old.sha, branch }),
     });
   }
+  return result;
 }
 
 let dbBackupTimer = null;
@@ -1918,6 +1937,26 @@ app.post('/api/db-backups/run', async (req, res) => {
   try {
     const result = await runDbBackup('manual');
     res.json({ ok: true, file: result.name, github: result.github });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /api/db-backups/github-push — manual test of the offsite backup: takes a
+// fresh backup and pushes it to GitHub straight away, reporting exactly what
+// GitHub said (unlike "Back up now", this refuses if GitHub isn't configured).
+app.post('/api/db-backups/github-push', async (req, res) => {
+  if (!githubBackupConfigured()) {
+    return res.status(400).json({ error: 'GitHub backup isn\'t configured — save a repo and token first.' });
+  }
+  try {
+    const result = await runDbBackup('manual GitHub');
+    if (!result.github?.ok) return res.status(502).json({ error: result.github?.error || 'GitHub push failed', file: result.name });
+    res.json({
+      ok: true,
+      file: result.name,
+      repo: ghBackupSetting('repo', 'GITHUB_BACKUP_REPO'),
+      branch: ghBackupSetting('branch', 'GITHUB_BACKUP_BRANCH', 'main'),
+      url: result.github.url,
+    });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
