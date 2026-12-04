@@ -133,8 +133,16 @@ const fakeGemini = http.createServer((rq, rs) => {
     check('clock out completes today\'s shift', cout.body.completed_shift && cout.body.completed_shift.id === created.body.id, cout.body);
     const coutAgain = await req('POST', '/api/clock/out', { time: '17:31', client_id: 'test-out-1' });
     check('re-sending the clock-out changes nothing', coutAgain.body.replayed === true, coutAgain.body);
+    const yest = new Date(Date.now() - 86400000).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    const old2 = new Date(Date.now() - 2 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    // Yesterday's and the day before's shifts were never ticked off; there's also a future shift.
+    await req('POST', '/api/shifts', { date: yest, start_time: '09:00', end_time: '17:30' });
+    await req('POST', '/api/shifts', { date: tomorrow, start_time: '09:00', end_time: '17:30' });
+    await req('POST', '/api/shifts', { date: old2, start_time: '09:00', end_time: '17:30' });
     const streak = await req('GET', '/api/streak');
-    check('a shift completed today starts a 1-day streak', streak.status === 200 && streak.body.current === 1 && streak.body.longest === 1 && streak.body.current_start === today, streak.body);
+    check('a shift that has happened counts even if it was never ticked off', streak.status === 200 && streak.body.current === 3 && streak.body.current_start === old2, streak.body);
+    check('a future shift does not count', streak.body.longest === 3 && streak.body.longest_end === today, streak.body);
     check('with no leave, the streak reports no leave days', streak.body.current_leave === 0 && streak.body.longest_leave === 0, streak.body);
 
     const todayClock = await req('GET', '/api/clock/today');

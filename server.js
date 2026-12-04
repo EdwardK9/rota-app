@@ -130,10 +130,17 @@ app.get('/api/changelog', (req, res) => {
 // SHIFTS
 // ─────────────────────────────────────────
 
-// Days-in-a-row working streak (completed shifts, one per calendar day). See streak.js.
+// Days-in-a-row working streak (shifts that have happened, one per calendar day). See streak.js.
 app.get('/api/streak', (req, res) => {
-  const dates = db.prepare('SELECT DISTINCT date FROM shifts WHERE completed = 1 ORDER BY date ASC').all().map(r => r.date);
   const today = localDateStr();
+  // A worked day is a shift that has actually happened: ticked off as completed, or
+  // simply in the past (shifts are often ticked off in a batch later, so relying on the
+  // flag alone made the streak stop wherever the last tick was). Absence days (sick etc.)
+  // weren't worked, and a future shift hasn't happened yet.
+  const dates = db.prepare(`SELECT DISTINCT date FROM shifts
+    WHERE absence_type IS NULL
+      AND (date < @today OR (date = @today AND (completed = 1 OR end_time <= @now)))
+    ORDER BY date ASC`).all({ today, now: localTimeStr() }).map(r => r.date);
   // Leave keeps a streak alive but is tallied apart from worked days (see streak.js).
   // bridge = every day inside a leave range; taken = the days leave hours were spread onto.
   const bridge = [];
