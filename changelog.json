@@ -1,7 +1,13 @@
 {
-  "generated_at": "2026-12-04T17:04:42.004Z",
-  "commit": "9d3a97a",
+  "generated_at": "2026-12-04T17:11:07.543Z",
+  "commit": "d9cdb11",
   "entries": [
+    {
+      "version": "8.4.2",
+      "date": "2026-12-04",
+      "summary": "Streak counts shifts that have happened, not just ticked-off ones",
+      "details": "The streak only counted shifts marked completed, so it stopped wherever the\nlast batch of shifts had been ticked off (typically the month boundary). It now\ncounts any past shift, or today's once finished or completed. Absence days and\nfuture shifts still don't count."
+    },
     {
       "version": "8.4.1",
       "date": "2026-12-04",
