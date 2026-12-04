@@ -90,6 +90,7 @@ const API = {
 
   // Reports
   getReportSummary: (params = {}) => API.get('/api/reports/summary?' + new URLSearchParams(params)),
+  getStreak: () => API.get('/api/streak'),
   getMonthlyReport: (params = {}) => API.get('/api/reports/monthly?' + new URLSearchParams(params)),
   getWeeklyReport:   (params = {}) => API.get('/api/reports/weekly?' + new URLSearchParams(params)),
   getYearlyReport:   ()             => API.get('/api/reports/yearly'),

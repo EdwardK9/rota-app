@@ -10,6 +10,7 @@ const zlib    = require('zlib');
 const { execSync, execFileSync } = require('child_process');
 const packageJson = require('./package.json');
 const { db, getPayRateForDate, calcHoursWorked, autoBreakMinutes, contractHoursForColleagueOnDate } = require('./db');
+const { computeStreak } = require('./streak');
 const { leaveHoursByMonth, leaveHoursByWeek, leaveHoursByDay, spreadEntry, leaveDayHours, defaultHoursPerDay } = require('./leaveHours');
 const workingWithRouter = require('./working-with');
 const commuteRouter = require('./commute');
@@ -128,6 +129,12 @@ app.get('/api/changelog', (req, res) => {
 // ─────────────────────────────────────────
 // SHIFTS
 // ─────────────────────────────────────────
+
+// Days-in-a-row working streak (completed shifts, one per calendar day). See streak.js.
+app.get('/api/streak', (req, res) => {
+  const dates = db.prepare('SELECT DISTINCT date FROM shifts WHERE completed = 1 ORDER BY date ASC').all().map(r => r.date);
+  res.json(computeStreak(dates, localDateStr()));
+});
 
 // List shifts — optional ?month=YYYY-MM, ?year=YYYY, or ?from=YYYY-MM-DD&to=YYYY-MM-DD
 app.get('/api/shifts', (req, res) => {
