@@ -249,6 +249,7 @@ const DashboardView = {
 
   // Days-in-a-row card: current run of consecutive worked days (completed shifts)
   // and the best run on record. Alive if it includes today or ended yesterday.
+  // Leave days don't break a run; they're shown as a separate figure.
   async renderStreak() {
     const el = document.getElementById('dash-streak');
     if (!el) return;
@@ -257,9 +258,9 @@ const DashboardView = {
       if (!s || !s.longest) { el.innerHTML = ''; return; }
       const days = n => `${n} day${n !== 1 ? 's' : ''}`;
       const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-      const sub = s.current
-        ? `since ${fmt(s.current_start)}`
-        : 'no run going right now';
+      // Leave keeps the run going but is its own figure, never added to worked days.
+      const leave = n => n ? ` + ${n} leave` : '';
+      const sub = s.current ? `since ${fmt(s.current_start)}` : 'no run going right now';
       el.innerHTML = `
         <div class="dash-card">
           <div class="dash-section-title">🔥 Days in a row</div>
@@ -267,9 +268,10 @@ const DashboardView = {
             <span class="dash-payday-days">${s.current ? days(s.current) : '—'}</span>
             <span class="dash-payday-date">${esc(sub)}</span>
           </div>
+          ${s.current_leave ? `<div class="dash-kv"><span>Leave days (kept it going)</span><strong>${s.current_leave}</strong></div>` : ''}
           <div class="dash-kv">
             <span>Best ever</span>
-            <strong>${days(s.longest)}${s.longest_start ? ` · ${fmt(s.longest_start)}` : ''}</strong>
+            <strong>${days(s.longest)}${leave(s.longest_leave)}${s.longest_start ? ` · ${fmt(s.longest_start)}` : ''}</strong>
           </div>
         </div>`;
     } catch (e) {

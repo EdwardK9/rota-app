@@ -135,6 +135,7 @@ const fakeGemini = http.createServer((rq, rs) => {
     check('re-sending the clock-out changes nothing', coutAgain.body.replayed === true, coutAgain.body);
     const streak = await req('GET', '/api/streak');
     check('a shift completed today starts a 1-day streak', streak.status === 200 && streak.body.current === 1 && streak.body.longest === 1 && streak.body.current_start === today, streak.body);
+    check('with no leave, the streak reports no leave days', streak.body.current_leave === 0 && streak.body.longest_leave === 0, streak.body);
 
     const todayClock = await req('GET', '/api/clock/today');
     check('exactly one clock entry for the day', todayClock.body.entries.length === 1, todayClock.body.entries);

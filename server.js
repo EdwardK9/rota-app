@@ -10,7 +10,7 @@ const zlib    = require('zlib');
 const { execSync, execFileSync } = require('child_process');
 const packageJson = require('./package.json');
 const { db, getPayRateForDate, calcHoursWorked, autoBreakMinutes, contractHoursForColleagueOnDate } = require('./db');
-const { computeStreak } = require('./streak');
+const { computeStreak, addDays } = require('./streak');
 const { leaveHoursByMonth, leaveHoursByWeek, leaveHoursByDay, spreadEntry, leaveDayHours, defaultHoursPerDay } = require('./leaveHours');
 const workingWithRouter = require('./working-with');
 const commuteRouter = require('./commute');
@@ -133,7 +133,16 @@ app.get('/api/changelog', (req, res) => {
 // Days-in-a-row working streak (completed shifts, one per calendar day). See streak.js.
 app.get('/api/streak', (req, res) => {
   const dates = db.prepare('SELECT DISTINCT date FROM shifts WHERE completed = 1 ORDER BY date ASC').all().map(r => r.date);
-  res.json(computeStreak(dates, localDateStr()));
+  const today = localDateStr();
+  // Leave keeps a streak alive but is tallied apart from worked days (see streak.js).
+  // bridge = every day inside a leave range; taken = the days leave hours were spread onto.
+  const bridge = [];
+  for (const l of db.prepare('SELECT start_date, end_date FROM leave_entries WHERE start_date <= ?').all(today)) {
+    let d = l.start_date;
+    for (let i = 0; i < 400 && d <= l.end_date && d <= today; i++, d = addDays(d, 1)) bridge.push(d);
+  }
+  const taken = Object.entries(leaveHoursByDay('0000-01-01', today)).filter(([, h]) => h > 0).map(([d]) => d);
+  res.json(computeStreak(dates, today, bridge, taken));
 });
 
 // List shifts — optional ?month=YYYY-MM, ?year=YYYY, or ?from=YYYY-MM-DD&to=YYYY-MM-DD

@@ -30,6 +30,28 @@ check('current is the newer, shorter run', r.current === 2, JSON.stringify(r));
 r = computeStreak(['2026-12-04', '2026-12-02'], '2026-12-04');
 check('unsorted input and a gap day', r.current === 1 && r.longest === 1, JSON.stringify(r));
 
+console.log('\nLeave keeps a streak alive, counted separately:');
+// Worked Mon 23 – Wed 25, leave Thu 26 – Fri 27, worked Mon 30 Nov (Sat/Sun off), today Mon 30 Nov.
+const wk = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-30'];
+r = computeStreak(wk, '2026-11-30', ['2026-11-26', '2026-11-27'], ['2026-11-26', '2026-11-27']);
+check('leave days do not break the run (but a plain weekend does)', r.current === 1 && r.current_start === '2026-11-30', JSON.stringify(r));
+r = computeStreak(wk, '2026-11-30', ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'], ['2026-11-26', '2026-11-27']);
+check('a leave range spanning the weekend bridges it', r.current === 4 && r.current_start === '2026-11-23', JSON.stringify(r));
+check('leave is tallied separately from worked days', r.current_leave === 2 && r.longest === 4 && r.longest_leave === 2, JSON.stringify(r));
+check('weekend inside the range is not counted as leave', r.current_leave === 2, JSON.stringify(r));
+r = computeStreak(['2026-11-23', '2026-11-24'], '2026-11-30', ['2026-11-25', '2026-11-26'], ['2026-11-25', '2026-11-26']);
+check('trailing leave ends a past run at its last worked day', r.longest === 2 && r.longest_end === '2026-11-24' && r.longest_leave === 0, JSON.stringify(r));
+r = computeStreak(['2026-11-23', '2026-11-24'], '2026-11-26', ['2026-11-25', '2026-11-26'], ['2026-11-25', '2026-11-26']);
+check('on holiday right now: the current run is alive and shows its leave', r.current === 2 && r.current_leave === 2, JSON.stringify(r));
+r = computeStreak(['2026-11-23', '2026-11-24'], '2026-11-24', ['2026-11-25', '2026-11-26'], ['2026-11-25', '2026-11-26']);
+check('leave booked in the future does not count yet', r.current === 2 && r.current_leave === 0, JSON.stringify(r));
+r = computeStreak(['2026-11-30'], '2026-11-30', ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'], ['2026-11-26', '2026-11-27']);
+check('leave before the first shift does not start a run', r.current === 1 && r.current_start === '2026-11-30' && r.current_leave === 0, JSON.stringify(r));
+r = computeStreak([], '2026-11-30', ['2026-11-26'], ['2026-11-26']);
+check('leave alone is not a streak', r.current === 0 && r.longest === 0, JSON.stringify(r));
+r = computeStreak(['2026-11-30', '2026-11-26'], '2026-11-30', ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'], ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30']);
+check('a shift worked on a leave day counts once, as worked', r.current === 2 && r.current_leave === 3, JSON.stringify(r));
+
 console.log('\nDate edges:');
 check('rolls over a month end', addDays('2026-01-31', 1) === '2026-02-01');
 check('rolls over a year end', addDays('2026-12-31', 1) === '2027-01-01');
