@@ -1,7 +1,13 @@
 {
-  "generated_at": "2026-12-04T17:02:28.113Z",
-  "commit": "4409957",
+  "generated_at": "2026-12-04T17:04:42.004Z",
+  "commit": "9d3a97a",
   "entries": [
+    {
+      "version": "8.4.1",
+      "date": "2026-12-04",
+      "summary": "Leave keeps the days-in-a-row streak alive, counted separately",
+      "details": "A holiday in the middle of a run no longer breaks it. Leave days are shown as\ntheir own figure and never added to the worked-day count. A leave range that\nspans a weekend bridges it; leave never starts or ends a past run."
+    },
     {
       "version": "8.4.0",
       "date": "2026-12-04",
