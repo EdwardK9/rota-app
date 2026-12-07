@@ -27,10 +27,9 @@ V3.register('health-check', '🩺 Data Doctor', {
   /* ── Item tables ────────────────────────────────────────────────────────── */
 
   LABELS: {
-    id: 'ID', date: 'Date', start_time: 'From', end_time: 'To', stored: 'Stored',
-    expected: 'Should be', diff: 'Out by', break_scheduled_minutes: 'Break set',
-    break_implied_by_hours: 'Break the hours imply', policy_break: 'Break policy gives',
-    hours_are_stale: 'Hours are the stale bit', worth: 'Double-time lost', rate: 'Rate',
+    id: 'ID', date: 'Date', start_time: 'From', end_time: 'To', stored: 'Saved',
+    expected: 'Should be', diff: 'Out by', break_scheduled_minutes: 'Break',
+    worth: 'Double-time lost', rate: 'Rate',
     is_bank_holiday: 'Bank holiday', ids: 'Shift IDs', overlap_mins: 'Overlap',
     first: 'One', second: 'The other', leave_type: 'Leave type', week_start: 'Week from',
     week_end: 'to', weeks_ago: 'Weeks ago', month: 'Month', shifts: 'Shifts', hours: 'Hours',
@@ -46,7 +45,7 @@ V3.register('health-check', '🩺 Data Doctor', {
     if (key === 'worth') return fmtCurrency(value);
     if (key === 'rate') return fmtCurrency(value);
     if (key === 'overlap_mins') return value + ' min';
-    if (/_minutes$|^policy_break$|_by_hours$/.test(key)) return value + ' min';
+    if (/_minutes$/.test(key)) return value + ' min';
     if (/^date$|_date$|^week_start$|^week_end$/.test(key) && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
       return `${fmtDate(value)} <span class="v3-muted">${fmtDayShort(value)}</span>`;
     }
@@ -54,12 +53,26 @@ V3.register('health-check', '🩺 Data Doctor', {
     return esc(String(value));
   },
 
-  table(items) {
-    const keys = Object.keys(items[0]);
+  /** Columns that drive buttons rather than being worth reading. */
+  HIDDEN: new Set(['_key', 'paid_in']),
+
+  rowActions(f, it) {
+    const btns = [];
+    if (f.code === 'month_without_payslip' && it.paid_in) {
+      btns.push(`<button class="btn btn-secondary btn-sm" data-paid-next="${esc(it.month)}"
+        title="Mark this month as paid on the ${esc(fmtMonth(it.paid_in))} payslip">Paid in ${esc(fmtMonth(it.paid_in))}</button>`);
+    }
+    btns.push(`<button class="btn btn-ghost btn-sm" data-ignore="${esc(f.code)}" data-key="${esc(it._key)}">Ignore</button>`);
+    return `<div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">${btns.join('')}</div>`;
+  },
+
+  table(f) {
+    const items = f.items;
+    const keys = Object.keys(items[0]).filter(k => !this.HIDDEN.has(k));
     return `<div class="table-wrapper"><table>
-      <thead><tr>${keys.map(k => `<th>${esc(this.LABELS[k] || k.replace(/_/g, ' '))}</th>`).join('')}</tr></thead>
+      <thead><tr>${keys.map(k => `<th>${esc(this.LABELS[k] || k.replace(/_/g, ' '))}</th>`).join('')}<th></th></tr></thead>
       <tbody>${items.map(it => `<tr>${keys.map(k =>
-        `<td>${this.cell(k, it[k])}</td>`).join('')}</tr>`).join('')}</tbody>
+        `<td>${this.cell(k, it[k])}</td>`).join('')}<td>${this.rowActions(f, it)}</td></tr>`).join('')}</tbody>
     </table></div>`;
   },
 
@@ -77,12 +90,16 @@ V3.register('health-check', '🩺 Data Doctor', {
             <div class="v3-muted" style="margin-top:6px;line-height:1.55">${esc(f.detail)}</div>
             ${f.fix ? `<div class="v3-chips"><span class="v3-chip plain">🔧 ${esc(f.fix)}</span></div>` : ''}
           </div>
-          <button class="btn btn-ghost btn-sm" data-toggle="${esc(f.code)}">
-            ${isOpen ? 'Hide' : `Show ${f.count > 50 ? 'first 50' : 'the rows'}`}
-          </button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start">
+            ${f.fix_label ? `<button class="btn btn-primary btn-sm" data-fix="${esc(f.code)}">🔧 ${esc(f.fix_label)}</button>` : ''}
+            <button class="btn btn-ghost btn-sm" data-ignore-all="${esc(f.code)}">Ignore${f.count === 1 ? "" : " all"}</button>
+            <button class="btn btn-ghost btn-sm" data-toggle="${esc(f.code)}">
+              ${isOpen ? 'Hide rows' : `Show ${f.count > 50 ? 'first 50' : 'the rows'}`}
+            </button>
+          </div>
         </div>
         ${isOpen ? `<div style="margin-top:14px">
-          ${this.table(f.items)}
+          ${this.table(f)}
           ${f.truncated ? `<div class="v3-muted" style="margin-top:8px">…and ${f.truncated} more.</div>` : ''}
         </div>` : ''}
       </div>
@@ -113,7 +130,7 @@ V3.register('health-check', '🩺 Data Doctor', {
             ? `Every check passed across ${d.checked.shifts} shifts, ${d.checked.payslips} payslips and ${d.checked.colleague_shifts} team rows.`
             : `${d.counts.groups} thing${d.counts.groups === 1 ? '' : 's'} worth looking at across
                ${d.checked.shifts} shifts, ${d.checked.leave_entries} leave entries and
-               ${d.checked.clock_entries} clock records. Nothing here has been changed — this only looks.`}
+               ${d.checked.clock_entries} clock records. Nothing changes until you press Fix or Ignore.`}
         </div>
         ${clean ? '' : `<div class="v3-hero-bar"><span style="width:${Math.max(0, Math.min(100, d.score))}%"></span></div>`}
       </div>
@@ -130,6 +147,11 @@ V3.register('health-check', '🩺 Data Doctor', {
       ${clean
         ? V3.empty('✅', 'Nothing to report', 'Every check passed. Come back after the next import.')
         : `<div id="hcFindings">${findings.map(f => this.finding(f)).join('')}</div>`}
+
+      ${d.counts.ignored ? `<div class="v3-muted" style="margin:10px 0">
+        ${d.counts.ignored} row${d.counts.ignored === 1 ? '' : 's'} ignored.
+        <button class="btn btn-ghost btn-sm" data-restore>Bring them back</button>
+      </div>` : ''}
 
       <div class="v3-note">
         The score is how many rows came through clean, weighted so a bank holiday paying single
@@ -149,5 +171,52 @@ V3.register('health-check', '🩺 Data Doctor', {
           ?.scrollIntoView({ block: 'center' });
       });
     });
+
+    el.querySelectorAll('[data-fix]').forEach(btn => btn.addEventListener('click', () =>
+      this.act(btn, async () => {
+        const r = await API.post(`/api/v3/health-check/fix/${encodeURIComponent(btn.dataset.fix)}`, {});
+        return `Fixed ${r.fixed} shift${r.fixed === 1 ? '' : 's'} ✓`;
+      })));
+
+    el.querySelectorAll('[data-ignore-all]').forEach(btn => btn.addEventListener('click', () => {
+      const f = this.data.findings.find(x => x.code === btn.dataset.ignoreAll);
+      if (!f) return;
+      this.act(btn, async () => {
+        await API.post('/api/v3/health-check/dismiss', { code: f.code, keys: f.all_keys });
+        return `Ignored ${f.count} row${f.count === 1 ? '' : 's'}`;
+      });
+    }));
+
+    el.querySelectorAll('[data-ignore]').forEach(btn => btn.addEventListener('click', () =>
+      this.act(btn, async () => {
+        await API.post('/api/v3/health-check/dismiss', { code: btn.dataset.ignore, keys: [btn.dataset.key] });
+        return 'Ignored';
+      })));
+
+    el.querySelectorAll('[data-paid-next]').forEach(btn => btn.addEventListener('click', () =>
+      this.act(btn, async () => {
+        await API.post('/api/v3/health-check/paid-in-next', { month: btn.dataset.paidNext });
+        return `${fmtMonth(btn.dataset.paidNext)} marked as paid on the next payslip ✓`;
+      })));
+
+    el.querySelector('[data-restore]')?.addEventListener('click', e =>
+      this.act(e.currentTarget, async () => {
+        await API.post('/api/v3/health-check/dismiss', { restore: true });
+        return 'Ignored rows are back';
+      }));
+  },
+
+  /** Run one button's action, then reload — every count on the page moves. */
+  async act(btn, fn) {
+    btn.disabled = true;
+    try {
+      const msg = await fn();
+      this.data = await V3.api.healthCheck();
+      this.render();
+      if (msg) showToast(msg, 'success');
+    } catch (e) {
+      btn.disabled = false;
+      showToast(e.message, 'error');
+    }
   },
 });

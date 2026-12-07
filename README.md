@@ -508,7 +508,7 @@ The app can send push notifications to your phone using [ntfy](https://ntfy.sh) 
 Extra views on the **✨ Features** page (in the sidebar, or find any of them with quick
 search — Ctrl/⌘+K). They are read-only lenses on data the app already holds — apart from
 the Goal Tracker and Savings, none of them ask you to enter anything new, and nothing here
-changes an existing shift.
+changes an existing shift unless you press Fix in the Data Doctor.
 
 The Features page also lists the older extras that are still around (What If?, Weather,
 Team Metrics, Fatigue Audit) and the Clock Map with its Data & Privacy page.
@@ -534,7 +534,7 @@ Team Metrics, Fatigue Audit) and the Clock Map with its Data & Privacy page.
 | 🧾 **Pay Audit** | Hours worked against hours paid, as running totals from the start of the tax year so the month-in-arrears timing can't hide a gap. Models the real pay rules — fixed monthly basic, extra hours counted per week — and carries a margin, so only a shortfall that clears it is called one. |
 | 💷 **Tax Check** | Every payslip against what cumulative PAYE should have deducted, plus NI checked per period. Works the allowance back out of the deductions to say what tax code they imply, which is how an emergency code shows itself. Not tax advice. |
 | 🎌 **Bank Holiday Tally** | Everyone on the rota compared on the bank holidays they worked: days, paid hours and the double-time pay earned per person, for one year (with a grid of every bank holiday) or all years side by side. Counts any store; bank holidays still to come show as rostered and stay out of the totals. Colleagues' hours have the standard break taken off so they compare with yours, and their pay uses their role's rate on the day; salaried or unrated colleagues are counted but not priced. |
-| 🩺 **Data Doctor** | Thirteen integrity checks in one pass: duplicate shifts, bank holidays left unflagged and paying single time, weeks that never imported, hours left stale by an edit, clock records that don't match the rota. Read-only — it points, the existing tools fix. |
+| 🩺 **Data Doctor** | Thirteen integrity checks in one pass: duplicate shifts, bank holidays left unflagged and paying single time, weeks that never imported, paid hours left stale by an edit, clock records that don't match the rota. One-click Fix for the clear-cut ones (flag bank holidays, recalculate stale hours/pay, mark past shifts complete); anything else can be ignored once looked at. |
 
 **Where the code lives.** V3 is deliberately self-contained so it can be changed or removed
 without disturbing the rest of the app:

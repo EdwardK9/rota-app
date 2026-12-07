@@ -25,6 +25,7 @@ const payslipFilesRouter = require('./payslipFiles');
 // V3.0 feature set — self-contained under v3/, mounted as a single router.
 const v3Router = require('./v3');
 const v3Helpers = require('./v3/helpers');
+const { flagBankHolidayShifts } = require('./v3/healthCheck');
 // V5.0 usage-analytics feature set — self-contained under v5/, same deal.
 const v5Router = require('./v5');
 const gcal = require('./google-calendar');
@@ -50,6 +51,24 @@ app.use((req, res, next) => {
 // which is fine on localhost but noticeably slow over a real network connection.
 app.use(compression());
 app.use(express.json({ limit: '10mb' }));
+// Any POST that adds shifts — the form, a screenshot import, a Rotageek sync,
+// a bookmarklet — gets the shifts it added on a bank holiday flagged as one.
+// Most import paths never set the flag, which left real bank holidays paying
+// single time until someone noticed in the Data Doctor. Only rows newer than
+// the request are touched, and only ever to add the flag, so unticking it on an
+// existing shift (a PUT) still sticks.
+app.use((req, res, next) => {
+  if (req.method !== 'POST' || !req.path.startsWith('/api/')) return next();
+  let before;
+  try { before = db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM shifts').get().m; } catch (_) { return next(); }
+  res.on('finish', () => {
+    if (res.statusCode >= 400) return;
+    let after;
+    try { after = db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM shifts').get().m; } catch (_) { return; }
+    if (after > before) flagBankHolidayShifts(before).catch(e => console.error('[BankHolidays] auto-flag failed:', e.message));
+  });
+  next();
+});
 // Front end: index.html, the JS bundle and static files (assets.js)
 mountAssets(app);
 app.use('/api', workingWithRouter);

@@ -290,6 +290,43 @@ const fakeGemini = http.createServer((rq, rs) => {
     const bad = qs && [...qs.waiting, ...qs.failed].find(x => x.id === badId);
     check('after one failed try it shows as "will retry", not "failed"', bad && qs.waiting.some(x => x.id === badId), qs);
     check('…with the reason, including what Gemini actually said', bad && /Sorry, I can't read/.test(bad.process_error), bad);
+
+    console.log('\nData Doctor:');
+    const sql = new (require('better-sqlite3'))(require('path').join(server.dataDir, 'rota.db'));
+    sql.prepare("INSERT INTO settings(key,value) VALUES('v3_bank_holidays_cache',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+      .run(JSON.stringify({ at: Date.now(), dates: ['2025-12-25', '2025-04-18'] }));
+    // 09:00–17:00 with a 30m break, worked straight through: hours_worked is 8,
+    // paid is 7.5. Both are right, and this used to be reported as "wrong".
+    const straight = (await req('POST', '/api/shifts', { date: '2025-03-03', start_time: '09:00', end_time: '17:00',
+      break_scheduled_minutes: 30, break_taken: 'none', completed: true })).body;
+    const xmas = (await req('POST', '/api/shifts', { date: '2025-12-25', start_time: '10:00', end_time: '14:00', break_scheduled_minutes: 0 })).body;
+    // Flagged just after the response goes out, so give it a moment
+    const flagged = await waitFor(async () => sql.prepare('SELECT is_bank_holiday FROM shifts WHERE id = ?').get(xmas.id)?.is_bank_holiday === 1);
+    check('a shift created on a bank holiday is flagged as one', flagged, xmas);
+    // An old import: on a bank holiday, unflagged, and with paid hours gone stale
+    const old = sql.prepare(`INSERT INTO shifts (date, start_time, end_time, break_scheduled_minutes, hourly_rate,
+      hours_worked, hours_paid, calculated_pay, completed, is_bank_holiday) VALUES ('2025-04-18','09:00','17:00',30,12,7.25,7.25,87,0,0)`).run().lastInsertRowid;
+    const hc1 = (await req('GET', '/api/v3/health-check')).body;
+    const codesFor = id => hc1.findings.filter(f => f.items.some(it => it.id === id)).map(f => f.code);
+    check('a skipped break is not reported as stale hours', !codesFor(straight.id).includes('stale_hours'), codesFor(straight.id));
+    check('stale paid hours, an unflagged bank holiday and an incomplete shift are all reported',
+      ['stale_hours', 'unflagged_bank_holiday', 'past_incomplete'].every(c => codesFor(Number(old)).includes(c)), codesFor(Number(old)));
+    for (const code of ['stale_hours', 'unflagged_bank_holiday', 'past_incomplete']) {
+      const r = await req('POST', `/api/v3/health-check/fix/${code}`, {});
+      check(`Fix ${code} reports what it changed`, r.status === 200 && r.body.fixed >= 1, r.body);
+    }
+    const fixed = sql.prepare('SELECT * FROM shifts WHERE id = ?').get(old);
+    check('…and the shift is flagged, recalculated at double time and completed',
+      fixed.is_bank_holiday === 1 && fixed.hours_paid === 7.5 && fixed.calculated_pay === 180 && fixed.completed === 1, fixed);
+    const hc2 = (await req('GET', '/api/v3/health-check')).body;
+    const left = hc2.findings.find(f => f.items.length);
+    if (left) {
+      await req('POST', '/api/v3/health-check/dismiss', { code: left.code, keys: left.all_keys });
+      const hc3 = (await req('GET', '/api/v3/health-check')).body;
+      check('ignoring a finding hides it and counts it as ignored',
+        !hc3.findings.some(f => f.code === left.code) && hc3.counts.ignored >= left.count, hc3.counts);
+    }
+    sql.close();
   } catch (e) {
     failures++;
     console.log('  FAIL  ' + e.stack);
