@@ -245,6 +245,11 @@ const App = {
     // it's on screen (navigate() fetches it first if the view needs it).
     const hash = window.location.hash.replace('#', '') || 'dashboard';
     this.navigate(hash).finally(() => this.loadRest().catch(() => {}));
+
+    // First-run tutorial — shows once on a fresh install (no name set yet),
+    // and never for an existing setup. Non-blocking; safe if the module is
+    // still loading in the second bundle.
+    if (window.Onboarding) Onboarding.maybeShow(this.settings);
   },
 
   // Open or close one sidebar group. One group is open at a time — opening

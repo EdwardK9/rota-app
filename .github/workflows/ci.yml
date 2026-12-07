@@ -25,7 +25,7 @@ jobs:
 
       - name: Syntax check (server and browser code)
         run: |
-          for f in *.js v3/*.js v5/*.js public/sw.js public/js/*.js public/js/*/*.js; do
+          for f in *.js v3/*.js v5/*.js electron/*.js public/sw.js public/js/*.js public/js/*/*.js; do
             node --check "$f" || exit 1
           done
 

@@ -5006,4 +5006,9 @@ app.use((err, req, res, next) => {
 // and keep serving; the container's restart policy covers genuine crashes.
 process.on('unhandledRejection', (reason) => console.error('[unhandledRejection]', reason));
 
-app.listen(PORT, () => console.log(`Rota app listening on port ${PORT}`));
+// Capture the server so an embedder (e.g. the Electron desktop wrapper in
+// electron/main.js) can wait for 'listening' and read the OS-assigned port
+// when started with PORT=0. Running `node server.js` directly is unaffected —
+// the listen and the log below are unchanged, and the tests still wait on it.
+const server = app.listen(PORT, () => console.log(`Rota app listening on port ${PORT}`));
+module.exports = server;
