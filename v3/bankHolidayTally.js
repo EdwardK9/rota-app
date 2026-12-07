@@ -18,18 +18,51 @@
 
    A bank holiday still to come is "rostered", not "worked": the headline
    numbers count only days up to today, and what is coming up is kept apart.
+
+   Pay is what the day earned at the bank holiday rate, double time:
+     • you — the shift's own pay where it is flagged as a bank holiday (that is
+       already double). One left unflagged was paid single time in the app, so
+       it is priced at double here and counted in `unflagged_days`, for the
+       Data Doctor to fix.
+     • colleagues — paid hours × their hourly rate as of that day (the role's,
+       or their own if flagged as an exception) × 2. Salaried colleagues have
+       no hourly premium to count, and anyone with no rate on file can't be
+       priced; both are left out of the pay figures and counted in
+       `unpriced_days` instead of being guessed.
    ───────────────────────────────────────────────────────────────────────── */
 
 const express = require('express');
-const { autoBreakMinutes } = require('../db');
-const { db, getSetting, localDateStr, spanMins, paidHours, round1, round2, pct } = require('./helpers');
+const { autoBreakMinutes, rolePayForDate } = require('../db');
+const { db, getSetting, localDateStr, spanMins, paidHours, shiftPay, rateForDate, round1, round2, pct } = require('./helpers');
 const { bankHolidayDates, bankHolidayList } = require('./bankHolidays');
 
 const router = express.Router();
 
+const BH_MULTIPLIER = 2;
+
 /** Paid hours for a colleague shift: the rostered span less the policy break. */
 function colleagueHours(s) {
   return Math.max(0, spanMins(s.start_time, s.end_time) - autoBreakMinutes(s.start_time, s.end_time)) / 60;
+}
+
+/** Where a colleague's pay comes from on a date — the same choice
+ *  effectiveHourlyRate() in db.js makes, kept whole here because whether they
+ *  are salaried matters as much as the rate. */
+function colleaguePayOn(c, date) {
+  const hourlyOf = src => {
+    if (!src) return null;
+    if (src.pay_type === 'salaried') return { salaried: true, rate: null };
+    return src.hourly_rate != null ? { salaried: false, rate: src.hourly_rate } : null;
+  };
+  if (c.pay_override) return hourlyOf(c) || { salaried: false, rate: null };
+  return hourlyOf(rolePayForDate(c.job_tier, date)) || hourlyOf(c) || { salaried: false, rate: null };
+}
+
+/** Bank holiday pay for one of my shifts, and whether it was flagged. */
+function myPay(s) {
+  if (s.is_bank_holiday) return shiftPay(s);
+  const rate = s.hourly_rate != null ? s.hourly_rate : rateForDate(s.date);
+  return rate == null ? null : round2(paidHours(s) * rate * BH_MULTIPLIER);
 }
 
 router.get('/bank-holidays', async (req, res) => {
@@ -66,25 +99,34 @@ router.get('/bank-holidays', async (req, res) => {
     }));
 
     // ── Shifts on those days, per person ────────────────────────────────
-    // person key -> date -> hours (a split day adds both shifts together)
+    // person key -> date -> { hours, pay, unpriced, unflagged } (a split day
+    // adds both shifts together; pay is null if any part of it can't be priced)
     const hoursByPerson = new Map();
-    const add = (key, date, hours) => {
+    const add = (key, date, hours, pay, extra = {}) => {
       if (!dateSet.has(date)) return;
       if (!hoursByPerson.has(key)) hoursByPerson.set(key, {});
       const m = hoursByPerson.get(key);
-      m[date] = (m[date] || 0) + hours;
+      const cell = m[date] ||= { hours: 0, pay: 0, salaried: false, unflagged: false };
+      cell.hours += hours;
+      cell.pay = cell.pay == null || pay == null ? null : cell.pay + pay;
+      if (extra.salaried) cell.salaried = true;
+      if (extra.unflagged) cell.unflagged = true;
     };
 
     if (dates.length) {
       const ph = dates.map(() => '?').join(',');
       for (const s of db.prepare(`SELECT * FROM shifts WHERE date IN (${ph})`).all(...dates)) {
-        add('me', s.date, paidHours(s));
+        add('me', s.date, paidHours(s), myPay(s), { unflagged: !s.is_bank_holiday });
       }
+      const colleagueById = new Map(db.prepare('SELECT * FROM colleagues').all().map(c => [c.id, c]));
       for (const s of db.prepare(`
         SELECT colleague_id, date, start_time, end_time FROM colleague_shifts
         WHERE shift_type = 'shift' AND date IN (${ph})
       `).all(...dates)) {
-        add(String(s.colleague_id), s.date, colleagueHours(s));
+        const hours = colleagueHours(s);
+        const how = colleaguePayOn(colleagueById.get(s.colleague_id) || {}, s.date);
+        const pay = how.rate != null ? round2(hours * how.rate * BH_MULTIPLIER) : null;
+        add(String(s.colleague_id), s.date, hours, pay, { salaried: how.salaried });
       }
     }
 
@@ -108,22 +150,25 @@ router.get('/bank-holidays', async (req, res) => {
 
     const rows = people.map(p => {
       const m = hoursByPerson.get(p.key) || {};
-      let workedDays = 0, workedHours = 0, upcomingDays = 0, upcomingHours = 0;
+      let workedDays = 0, workedHours = 0, workedPay = 0, upcomingDays = 0, upcomingHours = 0, upcomingPay = 0;
+      let unpricedDays = 0, unflaggedDays = 0, salaried = false;
       const byYear = {};
-      for (const [date, hours] of Object.entries(m)) {
+      for (const [date, cell] of Object.entries(m)) {
         const y = date.slice(0, 4);
-        byYear[y] ||= { days: 0, hours: 0, upcoming_days: 0, upcoming_hours: 0 };
+        byYear[y] ||= { days: 0, hours: 0, pay: 0, upcoming_days: 0, upcoming_hours: 0, upcoming_pay: 0 };
+        if (cell.salaried) salaried = true;
         if (date <= today) {
-          workedDays++; workedHours += hours;
-          byYear[y].days++; byYear[y].hours += hours;
+          workedDays++; workedHours += cell.hours; workedPay += cell.pay || 0;
+          byYear[y].days++; byYear[y].hours += cell.hours; byYear[y].pay += cell.pay || 0;
+          if (cell.pay == null) unpricedDays++;
+          if (cell.unflagged) unflaggedDays++;
         } else {
-          upcomingDays++; upcomingHours += hours;
-          byYear[y].upcoming_days++; byYear[y].upcoming_hours += hours;
+          upcomingDays++; upcomingHours += cell.hours; upcomingPay += cell.pay || 0;
+          byYear[y].upcoming_days++; byYear[y].upcoming_hours += cell.hours; byYear[y].upcoming_pay += cell.pay || 0;
         }
       }
       for (const y of Object.values(byYear)) {
-        y.hours = round2(y.hours);
-        y.upcoming_hours = round2(y.upcoming_hours);
+        for (const k of ['hours', 'pay', 'upcoming_hours', 'upcoming_pay']) y[k] = round2(y[k]);
       }
       return {
         ...p,
@@ -131,9 +176,19 @@ router.get('/bank-holidays', async (req, res) => {
         worked_hours: round2(workedHours),
         avg_hours: workedDays ? round1(workedHours / workedDays) : 0,
         worked_pct: pct(workedDays, pastCount),
+        worked_pay: round2(workedPay),
+        // The double-time half of it: what working the bank holiday added on
+        // top of an ordinary day's pay for the same hours.
+        worked_premium: round2(workedPay / BH_MULTIPLIER),
+        unpriced_days: unpricedDays,
+        unflagged_days: unflaggedDays,
+        salaried,
         upcoming_days: upcomingDays,
         upcoming_hours: round2(upcomingHours),
-        by_date: Object.fromEntries(Object.entries(m).map(([d, h]) => [d, round2(h)])),
+        upcoming_pay: round2(upcomingPay),
+        by_date: Object.fromEntries(Object.entries(m).map(([d, c]) => [d, {
+          hours: round2(c.hours), pay: c.pay == null ? null : round2(c.pay),
+        }])),
         by_year: byYear,
       };
     });
@@ -146,6 +201,7 @@ router.get('/bank-holidays', async (req, res) => {
     const worked = rows.filter(r => r.worked_days > 0);
     const teamDays = rows.reduce((n, r) => n + r.worked_days, 0);
     const teamHours = rows.reduce((n, r) => n + r.worked_hours, 0);
+    const teamPay = rows.reduce((n, r) => n + r.worked_pay, 0);
 
     res.json({
       year: year || 'all',
@@ -162,6 +218,11 @@ router.get('/bank-holidays', async (req, res) => {
         team_hours: round2(teamHours),
         avg_days: rows.length ? round1(teamDays / rows.length) : 0,
         avg_hours: rows.length ? round1(teamHours / rows.length) : 0,
+        team_pay: round2(teamPay),
+        team_premium: round2(teamPay / BH_MULTIPLIER),
+        avg_pay: rows.length ? round2(teamPay / rows.length) : 0,
+        unpriced_days: rows.reduce((n, r) => n + r.unpriced_days, 0),
+        multiplier: BH_MULTIPLIER,
       },
       people: rows,
     });

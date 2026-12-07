@@ -1,11 +1,12 @@
 /* ─── 🎌 Bank Holiday Tally (V3.0) ─────────────────────────────────────────
-   Everyone on the rota compared on the bank holidays they worked: days and
-   hours, for one year (with a day-by-day grid) or every year side by side.
+   Everyone on the rota compared on the bank holidays they worked: days,
+   hours and the double-time pay they earned, for one year (with a
+   day-by-day grid) or every year side by side.
    ───────────────────────────────────────────────────────────────────────── */
 
 V3.register('bank-holidays', '🎌 Bank Holiday Tally', {
   year: getCurrentYear(),
-  sort: 'days',     // 'days' | 'hours' | 'name'
+  sort: 'days',     // 'days' | 'hours' | 'pay' | 'name'
   data: null,
 
   async init() {
@@ -31,6 +32,7 @@ V3.register('bank-holidays', '🎌 Bank Holiday Tally', {
     const by = {
       days:  (a, b) => b.worked_days - a.worked_days || b.worked_hours - a.worked_hours || a.name.localeCompare(b.name),
       hours: (a, b) => b.worked_hours - a.worked_hours || b.worked_days - a.worked_days || a.name.localeCompare(b.name),
+      pay:   (a, b) => b.worked_pay - a.worked_pay || b.worked_hours - a.worked_hours || a.name.localeCompare(b.name),
       name:  (a, b) => a.name.localeCompare(b.name),
     }[this.sort];
     return people.slice().sort(by);
@@ -39,6 +41,16 @@ V3.register('bank-holidays', '🎌 Bank Holiday Tally', {
   nameCell(p) {
     return `<strong>${esc(p.name)}</strong>${p.left_date
       ? ` <span class="v3-muted" title="Left ${esc(fmtDate(p.left_date))}">(left)</span>` : ''}`;
+  },
+
+  /** A person's pay figure, with why it is short when some days can't be priced. */
+  payCell(p, amount = p.worked_pay) {
+    if (!p.worked_days) return '—';
+    if (p.unpriced_days === p.worked_days) {
+      return `<span class="v3-muted">${p.salaried ? 'salaried' : 'no rate on file'}</span>`;
+    }
+    return `${fmtCurrency(amount)}${p.unpriced_days
+      ? `<br><span class="v3-muted">+${p.unpriced_days} day${p.unpriced_days === 1 ? '' : 's'} ${p.salaried ? 'salaried' : 'with no rate'}</span>` : ''}`;
   },
 
   rowStyle(p) {
@@ -67,6 +79,7 @@ V3.register('bank-holidays', '🎌 Bank Holiday Tally', {
     const top = d.people.filter(p => p.worked_days === topDays);
     const maxDays = Math.max(1, topDays);
     const maxHours = Math.max(1, ...d.people.map(p => p.worked_hours));
+    const maxPay = Math.max(1, ...d.people.map(p => p.worked_pay));
     const period = all ? 'across every year' : `in ${d.year}`;
     const anyUpcoming = d.people.some(p => p.upcoming_days);
     const sortBtn = (key, label) =>
@@ -79,6 +92,11 @@ V3.register('bank-holidays', '🎌 Bank Holiday Tally', {
       <div class="v3-hero" style="background:linear-gradient(135deg,#6366F1,#312E81)">
         <div class="v3-hero-label">BANK HOLIDAYS WORKED BY THE TEAM</div>
         <div class="v3-hero-value">${t.team_days} day${t.team_days === 1 ? '' : 's'} · ${this.h(t.team_hours)}</div>
+        <div class="v3-hero-sub" style="font-size:15px;margin-bottom:6px">
+          earning <strong>${fmtCurrency(t.team_pay)}</strong> at double time —
+          ${fmtCurrency(t.team_premium)} more than the same hours on an ordinary day${t.unpriced_days
+            ? ` (${t.unpriced_days} day${t.unpriced_days === 1 ? '' : 's'} by salaried or unrated colleagues not priced)` : ''}
+        </div>
         <div class="v3-hero-sub">
           ${t.holidays_past} bank holiday${t.holidays_past === 1 ? '' : 's'} ${t.holidays_upcoming ? 'so far ' : ''}${period},
           worked by ${t.people_worked} of the ${t.people} people listed.
@@ -88,23 +106,23 @@ V3.register('bank-holidays', '🎌 Bank Holiday Tally', {
 
       <div class="v3-grid v3-grid-sm" style="margin-bottom:18px">
         ${me ? V3.tile('You', `${me.worked_days} of ${t.holidays_past}`,
-          `${this.h(me.worked_hours)} worked · ${tied ? 'joint ' : ''}#${rank} of ${t.people}`) : ''}
-        ${V3.tile('Team average', `${t.avg_days} days`, `${this.h(t.avg_hours)} per person`)}
+          `${this.h(me.worked_hours)} · ${fmtCurrency(me.worked_pay)} · ${tied ? 'joint ' : ''}#${rank} of ${t.people}`) : ''}
+        ${V3.tile('Team average', `${t.avg_days} days`, `${this.h(t.avg_hours)} · ${fmtCurrency(t.avg_pay)} per person`)}
+        ${V3.tile('Bank holiday pay', fmtCurrency(t.team_pay), `${fmtCurrency(t.team_premium)} of it the double-time extra`, 'success')}
         ${V3.tile('Most worked', `${topDays} day${topDays === 1 ? '' : 's'}`,
           topDays ? esc(top.slice(0, 3).map(p => p.name).join(', ') + (top.length > 3 ? ` +${top.length - 3}` : '')) : 'nobody yet')}
-        ${V3.tile('Bank holidays', t.holidays, t.holidays_upcoming ? `${t.holidays_past} past · ${t.holidays_upcoming} to come` : 'all past')}
       </div>
 
       <div class="card" style="margin-bottom:18px">
         <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <h2>🏆 Who worked the most ${all ? '(every year)' : 'in ' + esc(d.year)}</h2>
-          <div style="display:flex;gap:6px">${sortBtn('days', 'Days')}${sortBtn('hours', 'Hours')}${sortBtn('name', 'A–Z')}</div>
+          <div style="display:flex;gap:6px">${sortBtn('days', 'Days')}${sortBtn('hours', 'Hours')}${sortBtn('pay', 'Pay')}${sortBtn('name', 'A–Z')}</div>
         </div>
         <div class="card-body" style="padding:0">
           <div class="table-wrapper">
             <table>
               <thead><tr>
-                <th>Person</th><th>Days worked</th><th>Hours worked</th><th>Avg per day</th>
+                <th>Person</th><th>Days worked</th><th>Hours worked</th><th>Pay earned</th><th>Avg per day</th>
                 ${anyUpcoming ? '<th>Rostered to come</th>' : ''}
               </tr></thead>
               <tbody>
@@ -119,8 +137,16 @@ V3.register('bank-holidays', '🎌 Bank Holiday Tally', {
                       <strong>${this.h(p.worked_hours)}</strong>
                       ${V3.bar(p.worked_hours / maxHours * 100, 'success')}
                     </td>
-                    <td>${p.worked_days ? this.h(p.avg_hours) : '—'}</td>
-                    ${anyUpcoming ? `<td>${p.upcoming_days ? `${p.upcoming_days} · ${this.h(p.upcoming_hours)}` : '—'}</td>` : ''}
+                    <td style="min-width:120px">
+                      <strong>${this.payCell(p)}</strong>
+                      ${p.worked_days && p.unpriced_days < p.worked_days ? V3.bar(p.worked_pay / maxPay * 100, 'warning') : ''}
+                    </td>
+                    <td style="white-space:nowrap">${p.worked_days
+                      ? `${this.h(p.avg_hours)}${p.unpriced_days ? '' : `<br><span class="v3-muted">${fmtCurrency(p.worked_pay / p.worked_days)}</span>`}`
+                      : '—'}</td>
+                    ${anyUpcoming ? `<td style="white-space:nowrap">${p.upcoming_days
+                      ? `${p.upcoming_days} · ${this.h(p.upcoming_hours)}${p.upcoming_pay ? `<br><span class="v3-muted">${fmtCurrency(p.upcoming_pay)}</span>` : ''}`
+                      : '—'}</td>` : ''}
                   </tr>`).join('')}
               </tbody>
             </table>
@@ -128,12 +154,32 @@ V3.register('bank-holidays', '🎌 Bank Holiday Tally', {
         </div>
       </div>
 
+      ${me && me.unflagged_days ? `
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-body" style="display:flex;align-items:center;gap:12px">
+            <div style="font-size:24px">⚠️</div>
+            <div class="v3-muted" style="font-size:13px">
+              <strong>${me.unflagged_days}</strong> of your bank holiday shifts ${me.unflagged_days === 1 ? 'is' : 'are'}
+              not marked as a bank holiday, so the app priced ${me.unflagged_days === 1 ? 'it' : 'them'} at single time.
+              They are counted at double time here; the
+              <a href="#" onclick="App.navigate('health-check');return false">Data Doctor</a> can fix the shifts themselves.
+            </div>
+          </div>
+        </div>` : ''}
+
       ${all ? this.yearGrid(d, people) : this.dayGrid(d, people)}
 
       <div class="v3-note">
         Bank holidays are the England &amp; Wales list from gov.uk, plus any of your own shifts
         marked as a bank holiday. A day counts as worked if the person had a shift on it, at any
         store; one still to come is shown as rostered and left out of the worked totals.
+        <br><br>
+        <strong>Pay is double time</strong> — paid hours × the hourly rate on that day × ${t.multiplier}.
+        Yours is the shift's own pay. Colleagues' uses the rate for their role on that date (or their own,
+        if they're set as an exception under Manage People). Salaried colleagues get no hourly premium and
+        anyone with no rate on file can't be priced, so their days are counted but left out of the pay
+        figures rather than guessed. The "extra" is the half of it a bank holiday added: what the same
+        hours would have paid on an ordinary day.
         <br><br>
         <strong>Hours are paid hours.</strong> Yours are your shifts as logged, break taken off, the
         same figure as on Shifts. Colleagues' rota has no break information, so theirs are the
@@ -173,13 +219,16 @@ V3.register('bank-holidays', '🎌 Bank Holiday Tally', {
                   <tr${this.rowStyle(p)}>
                     <td>${this.nameCell(p)}</td>
                     ${cols.map(c => {
-                      const hrs = p.by_date[c.date];
-                      if (hrs == null) return `<td style="text-align:center" class="v3-muted">—</td>`;
+                      const cell = p.by_date[c.date];
+                      if (!cell) return `<td style="text-align:center" class="v3-muted">—</td>`;
+                      const pay = cell.pay != null ? fmtCurrencyPlain(cell.pay) : (p.salaried ? 'salaried' : 'no rate');
                       return `<td style="text-align:center;white-space:nowrap${c.past ? '' : ';opacity:0.6'}"
-                                  title="${esc(p.name)}: ${this.h(hrs)} on ${esc(c.title)}${c.past ? '' : ' (rostered)'}">
-                                ${c.past ? '✅' : '🗓️'} ${this.h(hrs)}</td>`;
+                                  title="${esc(p.name)}: ${this.h(cell.hours)}, ${esc(pay)} on ${esc(c.title)}${c.past ? '' : ' (rostered)'}">
+                                ${c.past ? '✅' : '🗓️'} ${this.h(cell.hours)}
+                                <br><span class="v3-muted">${cell.pay != null ? fmtCurrency(cell.pay) : esc(pay)}</span></td>`;
                     }).join('')}
-                    <td style="text-align:center;white-space:nowrap"><strong>${p.worked_days}</strong> · ${this.h(p.worked_hours)}</td>
+                    <td style="text-align:center;white-space:nowrap"><strong>${p.worked_days}</strong> · ${this.h(p.worked_hours)}
+                      ${p.worked_pay ? `<br><span class="v3-muted">${fmtCurrency(p.worked_pay)}</span>` : ''}</td>
                   </tr>`).join('')}
               </tbody>
             </table>
@@ -211,16 +260,17 @@ V3.register('bank-holidays', '🎌 Bank Holiday Tally', {
                       const v = p.by_year[y];
                       if (!v || (!v.days && !v.upcoming_days)) return `<td style="text-align:center" class="v3-muted">—</td>`;
                       return `<td style="text-align:center;white-space:nowrap">
-                        ${v.days ? `<strong>${v.days}</strong> · ${this.h(v.hours)}` : ''}
+                        ${v.days ? `<strong>${v.days}</strong> · ${this.h(v.hours)}${v.pay ? `<br><span class="v3-muted">${fmtCurrency(v.pay)}</span>` : ''}` : ''}
                         ${v.upcoming_days ? `<br><span class="v3-muted">+${v.upcoming_days} rostered</span>` : ''}
                       </td>`;
                     }).join('')}
-                    <td style="text-align:center;white-space:nowrap"><strong>${p.worked_days}</strong> · ${this.h(p.worked_hours)}</td>
+                    <td style="text-align:center;white-space:nowrap"><strong>${p.worked_days}</strong> · ${this.h(p.worked_hours)}
+                      ${p.worked_pay ? `<br><span class="v3-muted">${fmtCurrency(p.worked_pay)}</span>` : ''}</td>
                   </tr>`).join('')}
               </tbody>
             </table>
           </div>
-          <div class="v3-note" style="margin:10px 14px">Each cell is bank holidays worked · hours worked that year. Pick a year above for the day-by-day view.</div>
+          <div class="v3-note" style="margin:10px 14px">Each cell is bank holidays worked · hours worked that year, with the pay under it. Pick a year above for the day-by-day view.</div>
         </div>
       </div>`;
   },
