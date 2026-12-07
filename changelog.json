@@ -1,7 +1,13 @@
 {
-  "generated_at": "2026-12-07T13:17:54.059Z",
-  "commit": "a01aa87",
+  "generated_at": "2026-12-07T13:55:35.559Z",
+  "commit": "636d29d",
   "entries": [
+    {
+      "version": "8.5.0",
+      "date": "2026-12-07",
+      "summary": "Audit Log fits the screen, no sideways scrolling",
+      "details": "The Audit Log was held to 960px, and every table cell stays on one line, so a\nlong detail (like \"Midnight sync failed: …\") pushed the note and source\ncolumns off to the right.\n\n- The page uses the full width. On wide screens it is exempt from the 1320px\n  column the other pages are centred in.\n- The detail column wraps, so laptop-sized screens fit too.\n- On phones each entry is a small card: when, shift date and action on one\n  line, then the detail, the note box and the source."
+    },
     {
       "version": "8.4.4",
       "date": "2026-12-07",
