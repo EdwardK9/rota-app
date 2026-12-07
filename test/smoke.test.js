@@ -148,7 +148,7 @@ const { startServer } = require('./helpers/server');
       await page.evaluate(() => App.navigate('bingo'));
       await page.waitForTimeout(400);
       const s = await page.evaluate(() => ({ view: App.currentView, cards: document.querySelectorAll('#view-v3-hub .v3-hub-card').length }));
-      return s.view === 'v3-hub' && s.cards === 21 ? '' : JSON.stringify(s);
+      return s.view === 'v3-hub' && s.cards === 22 ? '' : JSON.stringify(s);
     });
     await ui('every Features card opens a page that exists', async () => {
       const views = await page.evaluate(() => [...document.querySelectorAll('#view-v3-hub .v3-hub-card')].map(c => c.dataset.goto));

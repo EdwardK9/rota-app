@@ -44,6 +44,8 @@ const FEATURES = [
     blurb: 'Checks the tax and NI actually deducted against what PAYE should have taken.' },
   { view: 'savings',      icon: '🐖', name: 'Savings & Share Plans', module: './savings',
     blurb: 'Track a Sharesave or any pot you pay into monthly: progress, payout date and what the shares are worth.' },
+  { view: 'bank-holidays', icon: '🎌', name: 'Bank Holiday Tally', module: './bankHolidayTally',
+    blurb: 'Everyone side by side, year by year: how many bank holidays each person worked and the hours that came to.' },
   { view: 'health-check', icon: '🩺', name: 'Data Doctor',      module: './healthCheck',
     blurb: 'Finds duplicate shifts, missed bank holidays, failed imports and stale figures.' },
 ];

@@ -105,7 +105,7 @@ const fakeGemini = http.createServer((rq, rs) => {
 
     console.log('\nFeatures:');
     const feats = (await req('GET', '/api/v3/features')).body.features.map(f => f.view);
-    check('the feature list is the trimmed set', feats.length === 15 && feats.includes('money-clock') && !feats.includes('bingo') && !feats.includes('did-you-know'), feats);
+    check('the feature list is the trimmed set', feats.length === 16 && feats.includes('money-clock') && !feats.includes('bingo') && !feats.includes('did-you-know'), feats);
     for (const f of feats) {
       const api = { 'year-numbers': 'year-in-numbers' }[f] || f;
       const r = await req('GET', '/api/v3/' + api);

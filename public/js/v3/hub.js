@@ -30,7 +30,7 @@ V3.register('v3-hub', '✨ Features', {
   GROUPS: [
     { key: 'money',  label: '💷 Money',      views: ['money-clock', 'forecast', 'pay-audit', 'tax-check', 'overtime', 'pay-rises', 'what-if', 'goals', 'savings', 'commute-cost', 'break-debt'] },
     { key: 'rota',   label: '🗓️ Rota',       views: ['annoying-shifts', 'year-numbers', 'leave-planner', 'cover-finder', 'weather'] },
-    { key: 'team',   label: '👥 Team',       views: ['team-metrics', 'fatigue-audit'] },
+    { key: 'team',   label: '👥 Team',       views: ['team-metrics', 'fatigue-audit', 'bank-holidays'] },
     { key: 'upkeep', label: '🔧 Upkeep',     views: ['health-check', 'v5-locations', 'v5-privacy'] },
   ],
 

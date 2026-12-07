@@ -45,6 +45,7 @@ const V3 = {
     payAudit:     (taxYear)   => API.get('/api/v3/pay-audit' + (taxYear ? '?tax_year=' + taxYear : '')),
     taxCheck:     (taxYear)   => API.get('/api/v3/tax-check' + (taxYear ? '?tax_year=' + taxYear : '')),
     healthCheck:  ()          => API.get('/api/v3/health-check'),
+    bankHolidays: (year)      => API.get('/api/v3/bank-holidays?year=' + encodeURIComponent(year || 'all')),
     goals:        ()          => API.get('/api/v3/goals'),
     createGoal:   (d)         => API.post('/api/v3/goals', d),
     updateGoal:   (id, d)     => API.put('/api/v3/goals/' + id, d),
