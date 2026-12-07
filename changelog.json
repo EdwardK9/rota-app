@@ -1,7 +1,13 @@
 {
-  "generated_at": "2026-12-07T12:46:06.621Z",
-  "commit": "a2d7b0a",
+  "generated_at": "2026-12-07T13:17:54.059Z",
+  "commit": "a01aa87",
   "entries": [
+    {
+      "version": "8.4.4",
+      "date": "2026-12-07",
+      "summary": "Rotageek keep-alive skips when a sync has just worked",
+      "details": "A sync that Rotageek accepted keeps the session alive as well as the\nkeep-alive does, so the keep-alive no longer sends its own request if one\nworked in the last 10 minutes. The check is made when its turn in the queue\ncomes, so the hourly sync that fires at the same moment counts. After a\nturn-down nothing counts as recent, so the keep-alive still retries."
+    },
     {
       "version": "8.4.3",
       "date": "2026-12-07",
