@@ -23,6 +23,7 @@ const {
   toMins, spanMins, overlapMins, paidHours, shiftPay, round1, round2, pct, clamp,
 } = require('./helpers');
 const { contractHoursForColleagueOnDate } = require('../db');
+const { colleagueLeaveHours } = require('../leaveHours');
 
 const router = express.Router();
 
@@ -181,6 +182,20 @@ router.get('/cover-finder', (req, res) => {
   for (const row of weekRows) {
     weekHours.set(row.colleague_id,
       (weekHours.get(row.colleague_id) || 0) + colleagueHours(row, hoursPerDay));
+  }
+  // Leave that week uses up contract too (contract / 5 a day, as on the Team
+  // Calendar) — someone off three days hasn't got three days' room to spare.
+  const leaveDates = new Map();
+  for (const row of db.prepare(
+    "SELECT colleague_id, date FROM colleague_shifts WHERE date >= ? AND date <= ? AND shift_type = 'leave'"
+  ).all(weekStart, weekEnd)) {
+    if (!leaveDates.has(row.colleague_id)) leaveDates.set(row.colleague_id, []);
+    leaveDates.get(row.colleague_id).push(row.date);
+  }
+  for (const [id, dates] of leaveDates) {
+    const h = Object.values(colleagueLeaveHours(dates, contractHoursForColleagueOnDate(id, shift.date)))
+      .reduce((t, x) => t + x, 0);
+    if (h) weekHours.set(id, (weekHours.get(id) || 0) + h);
   }
 
   // How much of the floor you've actually shared with each of them

@@ -94,6 +94,7 @@ const TeamCalendarView = {
 
   _fmtMins(mins) {
     const h = Math.floor(mins / 60), m = mins % 60;
+    if (!h && m) return `${m}m`;          // "+24m over", not "+0h 24m over"
     return m ? `${h}h ${m}m` : `${h}h`;
   },
 
@@ -777,8 +778,8 @@ const TeamCalendarView = {
       const nameBg = row.isMe ? 'var(--sidebar-bg)' : 'var(--bg)';
       const nameFg = row.isMe ? '#fff' : 'var(--text)';
       // Booked leave counts toward the week (as it does in Rotageek and on the
-      // Shifts page). Only my own leave carries hours — colleague leave chips
-      // don't, so theirs still add nothing.
+      // Shifts page). The server puts the hours on each leave chip: mine from
+      // leave_entries, a colleague's at their contract / 5 a day (leaveHours.js).
       const totalMins = Object.values(row.dayMap).flat().reduce((acc, s) => {
         if (s.shift_type === 'leave') return acc + Math.round((s.leave_hours || 0) * 60);
         if (s.shift_type === 'all_day') return acc;

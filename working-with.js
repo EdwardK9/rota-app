@@ -17,7 +17,7 @@ const {
   fuzzyMatch, nameMatchesStrict, normName, extractJson, coerceSchedule,
 } = require('./teamImportParse');
 const { db, effectiveHourlyRate, rolePayForDate, contractHoursForColleagueOnDate, autoBreakMinutes, ROLES, ROLE_LABELS, ROLE_DEFAULT_PAY_TYPE } = require('./db');
-const { leaveHoursByDay } = require('./leaveHours');
+const { leaveHoursByDay, colleagueLeaveHours } = require('./leaveHours');
 const router   = express.Router();
 
 // multer — store upload in memory (screenshots are typically <5 MB)
@@ -1003,6 +1003,27 @@ router.get('/working-with/team-week', (req, res) => {
   // Contract hours as of this week (the week's end), not whatever they're on
   // today — so browsing an earlier week shows what applied at the time.
   }).map(c => ({ ...c, contract_hours: contractHoursForColleagueOnDate(c.id, to) }));
+
+  // Colleagues' leave counts toward their week too — contract / 5 a day, up to
+  // five days (see colleagueLeaveHours). Without it someone on holiday read as
+  // a day's hours "under" contract.
+  const contractById = new Map(colleagues.map(c => [c.id, c.contract_hours]));
+  const leaveDatesById = new Map();
+  for (const s of colShifts) {
+    if (s.shift_type !== 'leave') continue;
+    if (!leaveDatesById.has(s.colleague_id)) leaveDatesById.set(s.colleague_id, []);
+    leaveDatesById.get(s.colleague_id).push(s.date);
+  }
+  const leaveHoursById = new Map();
+  for (const [id, dates] of leaveDatesById) leaveHoursById.set(id, colleagueLeaveHours(dates, contractById.get(id)));
+  for (const s of colShifts) {
+    if (s.shift_type !== 'leave') continue;
+    const byDay = leaveHoursById.get(s.colleague_id) || {};
+    const h = byDay[s.date] || 0;
+    // Two leave rows on one day get the day's hours once.
+    if (byDay[s.date] != null) delete byDay[s.date];
+    s.leave_hours = Math.round(h * 100) / 100;
+  }
 
   const myName = db.prepare("SELECT value FROM settings WHERE key='employee_name'").get()?.value || 'Me';
 

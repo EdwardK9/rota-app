@@ -90,6 +90,30 @@ function spreadEntry(entry, dayHours, hpd = 7.4) {
 }
 
 /**
+ * Colleagues' leave. Their leave comes from rota imports as one 'leave' row per
+ * day, with no hours on it, so until now it counted as 0h and a colleague on
+ * holiday read as hours "under" contract on the Team Calendar.
+ *
+ * Rule, matching the one for my own leave above as closely as a per-day chip
+ * allows: each leave day in a Mon–Sun week is worth weekly contract / 5, up to
+ * 5 days in the week (a week of solid leave is the whole contract, not 7/5 of it).
+ * Weekdays get the hours first; weekend chips only once the weekdays run out.
+ * Pure — no DB.
+ * @param {string[]} dates      'YYYY-MM-DD' leave days for one colleague, one week
+ * @param {number}   weeklyHrs  that colleague's contract for the week
+ * @returns {Object<string, number>} date -> hours (dates given no hours are left out)
+ */
+function colleagueLeaveHours(dates, weeklyHrs) {
+  if (!(weeklyHrs > 0)) return {};
+  const uniq = [...new Set(dates)].sort();
+  const isWeekend = d => { const w = toDate(d).getDay(); return w === 0 || w === 6; };
+  const chosen = [...uniq.filter(d => !isWeekend(d)), ...uniq.filter(isWeekend)].slice(0, 5);
+  const out = {};
+  for (const d of chosen) out[d] = weeklyHrs / 5;
+  return out;
+}
+
+/**
  * Leave hours per calendar day across [from, to].
  * @returns {Object<string, number>} keyed 'YYYY-MM-DD'
  */
@@ -133,4 +157,4 @@ function leaveHoursByWeek(from, to, mondayOf) {
   return out;
 }
 
-module.exports = { spreadEntry, leaveDayHours, leaveHoursByDay, leaveHoursByMonth, leaveHoursByWeek, defaultHoursPerDay };
+module.exports = { spreadEntry, colleagueLeaveHours, leaveDayHours, leaveHoursByDay, leaveHoursByMonth, leaveHoursByWeek, defaultHoursPerDay };

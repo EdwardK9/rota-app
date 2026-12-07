@@ -6,7 +6,7 @@ const origLoad = Module._load;
 Module._load = function (req, ...a) {
   return req.endsWith('/db') || req === './db' ? { db: { prepare: () => ({ get: () => null }) } } : origLoad.call(this, req, ...a);
 };
-const { spreadEntry } = require('../leaveHours');
+const { spreadEntry, colleagueLeaveHours } = require('../leaveHours');
 
 let failed = 0;
 const check = (name, ok) => { console.log((ok ? '  ok   ' : '  FAIL ') + name); if (!ok) failed++; };
@@ -33,5 +33,16 @@ r = spreadEntry(E('2026-11-02', '2026-11-02', 6), 4);
 check('more hours than one day holds stay on the one day', near(r['2026-11-02'], 6));
 
 check('zero hours yields nothing', Object.keys(spreadEntry(E('2026-11-02', '2026-11-03', 0), 4)).length === 0);
+
+// Colleagues' per-day leave chips (Team Calendar, Cover Finder)
+const sum = o => Object.values(o).reduce((t, h) => t + h, 0);
+r = colleagueLeaveHours(['2026-11-27'], 35.75);
+check('one colleague leave day = contract / 5', near(r['2026-11-27'], 7.15));
+r = colleagueLeaveHours(['2026-11-27', '2026-11-28', '2026-11-29'], 20);
+check('Fri–Sun leave on 20h = 3 × 4h', near(sum(r), 12) && Object.keys(r).length === 3);
+r = colleagueLeaveHours(['2026-11-23','2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-28','2026-11-29'], 30);
+check('a whole week of leave is the contract, not 7/5 of it', near(sum(r), 30) && !('2026-11-28' in r) && !('2026-11-29' in r));
+check('duplicate leave rows on one day count once', near(sum(colleagueLeaveHours(['2026-11-23', '2026-11-23'], 20)), 4));
+check('no contract on file → no leave hours', Object.keys(colleagueLeaveHours(['2026-11-23'], 0)).length === 0);
 
 process.exit(failed ? 1 : 0);
