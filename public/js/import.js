@@ -1243,7 +1243,7 @@ const ImportView = {
         </div>`;
       } else {
         banner.innerHTML = `<div class="card card-body" style="border-left:4px solid var(--success);padding:10px 14px;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          ✅ <strong>Connected</strong> — ${esc(s.base_url || '')} &nbsp;·&nbsp; ${modeLabel}${expiryHtml}
+          ✅ <strong>Connected</strong> — ${esc(s.base_url || '')} &nbsp;·&nbsp; ${modeLabel}${expiryHtml}${s.auth_fail_count > 0 ? ` &nbsp;·&nbsp; <span style="color:var(--warning)">Rotageek turned the last ${s.auth_fail_count > 1 ? s.auth_fail_count + ' tries' : 'try'} down — retrying</span>` : ''}
         </div>`;
       }
       // Session auth → show auto-sync; token auth → show fetch
@@ -1266,6 +1266,9 @@ const ImportView = {
         ? `<div class="card card-body" style="border-left:4px solid var(--danger);padding:10px 14px;font-size:13px">
             🔌 <strong>Disconnected — Rotageek session expired</strong>${s.disconnected_at ? ` (${esc(new Date(s.disconnected_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }))})` : ''}.
             Log in again below to reconnect — auto-sync is paused until you do.
+            ${s.last_disconnect && (s.last_disconnect.lasted || s.last_disconnect.status) ? `<div style="font-size:12px;color:var(--text-muted);margin-top:4px">
+              Last session${s.last_disconnect.lasted ? ` lasted <strong>${esc(s.last_disconnect.lasted)}</strong>` : ''}${s.last_disconnect.status ? ` · Rotageek answered HTTP ${esc(String(s.last_disconnect.status))}` : ''}.
+            </div>` : ''}
           </div>`
         : s.session_stale
         ? `<div class="card card-body" style="border-left:4px solid var(--warning);padding:10px 14px;font-size:13px">

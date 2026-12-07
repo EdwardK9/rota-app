@@ -2892,17 +2892,38 @@ function rgAbsorbSetCookies(setCookies) {
 // it): log out for real rather than carrying on looking connected. Stored
 // credentials (username/password) stay so a later sync can still try to sign back
 // in on its own; the Import page shows "session expired" until it does.
-async function rgAutoLogout(reason) {
-  ['cookie', 'csrf_token', 'token', 'auth_mode', 'session_expires_at'].forEach(k =>
+async function rgAutoLogout(reason, detail = {}) {
+  // How long the session lasted and what Rotageek said, so a disconnect can be
+  // told apart: a fixed lifetime on Rotageek's side (same length every time)
+  // versus the app giving up on a session that was still good.
+  const connectedAt = Date.parse(rgSetting('connected_at') || '') || null;
+  const lasted = connectedAt ? rgFormatDuration(Date.now() - connectedAt) : null;
+  rgUpsert('last_disconnect', JSON.stringify({
+    at: new Date().toISOString(), lasted, connected_at: connectedAt ? new Date(connectedAt).toISOString() : null, ...detail,
+  }));
+  if (lasted) reason += ` (The session lasted ${lasted}.)`;
+  ['cookie', 'csrf_token', 'token', 'auth_mode', 'session_expires_at', 'auth_fail_count', 'connected_at'].forEach(k =>
     db.prepare('DELETE FROM settings WHERE key = ?').run('rotageek_' + k)
   );
   rgUpsert('session_expired', '1');
   rgUpsert('disconnected_at', new Date().toISOString());
   stopRgKeepAlive();
-  console.log('[Rotageek] Logged out —', reason);
+  console.log('[Rotageek] Logged out —', reason, JSON.stringify(detail));
   if (rgSetting('ntfy_disconnect_alert') !== '0') {
     await sendNtfy('Rota sync - disconnected', reason, 'high');
   }
+}
+
+function rgFormatDuration(ms) {
+  const mins = Math.max(0, Math.round(ms / 60000));
+  const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+}
+
+// A new session has been stored: start the clock and the strike count afresh.
+function rgSessionSaved() {
+  rgUpsert('connected_at', new Date().toISOString());
+  rgUpsert('auth_fail_count', '0');
 }
 
 // POST /api/rotageek/auth — try username/password login against multiple known endpoint formats
@@ -2978,6 +2999,7 @@ app.post('/api/rotageek/save-session', (req, res) => {
   rgUpsert('base_url',   (base_url || 'https://screwfix.rotageek.com').replace(/\/$/, ''));
   rgUpsert('auth_mode',      'session');
   rgUpsert('session_expired', '0');
+  rgSessionSaved();
   // Restart auto-sync with fresh session
   startAutoSync();
   startRgKeepAlive();
@@ -2996,6 +3018,7 @@ app.get('/api/rotageek/save-session-bm', (req, res) => {
     rgUpsert('base_url',   (base_url || 'https://screwfix.rotageek.com').replace(/\/$/, ''));
     rgUpsert('auth_mode',      'session');
     rgUpsert('session_expired', '0');
+    rgSessionSaved();
     startAutoSync();
     startRgKeepAlive();
     res.send(`<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -3066,6 +3089,7 @@ app.all(`${RG_PROXY_BASE}*`, (req, res) => {
         rgUpsert('auth_mode', 'session');
         rgUpsert('session_expired', '0');
         rgUpsert('base_url', 'https://' + RG_PROXY_TARGET);
+        if (!rgSetting('connected_at')) rgSessionSaved();
         rgAbsorbSetCookies(setCookieHeaders);   // records the login cookie's expiry
         startAutoSync();
         startRgKeepAlive();
@@ -3160,6 +3184,9 @@ app.get('/api/rotageek/status', (req, res) => {
     session_expired: sessionExpired,
     session_expires_at: parseInt(rgSetting('session_expires_at') || '0', 10) || null,
     disconnected_at: rgSetting('disconnected_at') || null,
+    last_disconnect: (() => { try { return JSON.parse(rgSetting('last_disconnect') || 'null'); } catch (_) { return null; } })(),
+    connected_at:    rgSetting('connected_at') || null,
+    auth_fail_count: parseInt(rgSetting('auth_fail_count') || '0', 10) || 0,
     auth_mode:       auth_mode || null,
     token:           token || null,
     base_url:        base_url || 'https://screwfix.rotageek.com',
@@ -3448,7 +3475,29 @@ async function rgReAuth(base_url) {
 // heartbeat below. Handles the full auth-refresh chain (cookie → 401 → password
 // re-auth → bearer fallback → session_expired flag) but does no journal
 // processing or DB writes — callers decide what to do with the raw response.
-async function rgFetchSchedule(fromDate, toDate) {
+//
+// Calls are queued so only one runs at a time. The keep-alive (every 10 min) and
+// auto-sync (every hour) timers start together, so every hour they fired at the
+// same instant with the same cookie; the midnight and timed syncs can land on top
+// of them too. Two requests racing on one session, while Rotageek is renewing it,
+// is exactly how a good session gets turned down — and one turn-down used to be
+// enough to throw the cookie away. Queued, each call reads the cookie the last
+// one left behind.
+let rgFetchQueue = Promise.resolve();
+function rgFetchSchedule(fromDate, toDate) {
+  const run = rgFetchQueue.then(() => rgFetchScheduleNow(fromDate, toDate));
+  rgFetchQueue = run.catch(() => {});
+  return run;
+}
+
+// A session is only given up on after this many turn-downs in a row. A single
+// 401/403 (a blip on Rotageek's side, a firewall hiccup, a request that crossed a
+// renewal) no longer deletes a cookie that still works; the keep-alive runs every
+// 10 minutes, so a session that really is dead is still caught within ~20 min.
+const RG_AUTH_STRIKES = 3;
+
+async function rgFetchScheduleNow(fromDate, toDate) {
+  const savedStamp = rgSetting('connected_at');   // changes if a new session is saved mid-request
   let cookie   = rgSetting('cookie');
   let csrf     = rgSetting('csrf_token');
   const base_url = (rgSetting('base_url') || 'https://screwfix.rotageek.com').replace(/\/$/, '');
@@ -3503,8 +3552,10 @@ async function rgFetchSchedule(fromDate, toDate) {
     let data = null; try { data = JSON.parse(text); } catch (_) {}
     // A dead session is often a redirect to the login page rather than a 401.
     const loginPage = !data && ((r.redirected && /login|sign.?in|auth/i.test(r.url)) || /<form[^>]*>[\s\S]*type=["']?password/i.test(text.slice(0, 20000)));
-    // Keep whatever refreshed cookie Rotageek sends back (sliding session expiry)
-    if (headers['Cookie'] && typeof r.headers.getSetCookie === 'function') rgAbsorbSetCookies(r.headers.getSetCookie());
+    // Keep whatever refreshed cookie Rotageek sends back (sliding session expiry).
+    // Only from an answer that worked: a turn-down can come with cookies being
+    // cleared, and taking those on would wreck a session that's still good.
+    if (headers['Cookie'] && r.ok && data && typeof r.headers.getSetCookie === 'function') rgAbsorbSetCookies(r.headers.getSetCookie());
     return { status: r.status, ok: r.ok, data, loginPage };
   }
   // Rotageek can reject a dead session as 401/403, or by redirecting to its login
@@ -3516,7 +3567,10 @@ async function rgFetchSchedule(fromDate, toDate) {
     let result = await doGqlRequest(makeHeaders(true));
 
     if (authFailed(result)) {
-      console.log('[Rotageek] Cookie auth rejected (' + result.status + ') — trying re-auth then bearer token fallback');
+      const firstStatus = result.status + (result.loginPage ? ' (login page)' : '');
+      console.log('[Rotageek] Cookie auth rejected (' + firstStatus + ') — trying re-auth then bearer token fallback');
+      // What was sent, so it can be put back if re-auth only brings back junk
+      const sentCookie = cookie, sentCsrf = csrf;
 
       // Try password re-auth (may fail if MFA is required)
       const auth = await rgReAuth(base_url);
@@ -3532,10 +3586,31 @@ async function rgFetchSchedule(fromDate, toDate) {
         result = await doGqlRequest(makeHeaders(false));
       }
 
-      // Still rejected — the session has expired. Log out properly (and say so).
       if (authFailed(result)) {
+        // A failed password re-auth can still hand back cookies (from whatever
+        // page answered) and overwrite the stored session with them. Put back the
+        // cookie that was actually in use, so the next try uses the real one.
+        if (auth && sentCookie) {
+          rgUpsert('cookie', sentCookie);
+          rgUpsert('csrf_token', sentCsrf || '');
+        }
+        // A new session was saved while this request was out: the turn-down was
+        // for the old one, so it says nothing about the new one.
+        if (rgSetting('connected_at') !== savedStamp) {
+          return { error: 'Rotageek turned down the previous session; a new one has just been saved.' };
+        }
+
+        const strikes = (parseInt(rgSetting('auth_fail_count') || '0', 10) || 0) + 1;
+        rgUpsert('auth_fail_count', String(strikes));
+        if (strikes < RG_AUTH_STRIKES) {
+          console.log(`[Rotageek] Session turned down (HTTP ${firstStatus}), strike ${strikes} of ${RG_AUTH_STRIKES}: keeping the cookie and trying again later`);
+          return { error: `Rotageek turned the session down (HTTP ${firstStatus}). Keeping it and trying again (${strikes} of ${RG_AUTH_STRIKES}) before disconnecting.` };
+        }
+
+        // Turned down every time — the session really has expired. Log out properly (and say so).
         const msg = 'Rotageek session expired. Open the Import page, log in to Rotageek Live, and your session will be stored automatically.';
-        await rgAutoLogout('Your Rotageek session has expired, so the app has disconnected. Open the Import page and log in again to keep syncing.');
+        await rgAutoLogout('Your Rotageek session has expired, so the app has disconnected. Open the Import page and log in again to keep syncing.',
+          { status: firstStatus, strikes });
         return { error: msg };
       }
     }
@@ -3553,6 +3628,11 @@ async function rgFetchSchedule(fromDate, toDate) {
     // (this fires whenever password re-auth silently recovered it, e.g. from
     // the keep-alive heartbeat), so drop the stale banner.
     if (rgSetting('session_expired') === '1') rgUpsert('session_expired', '0');
+    if (rgSetting('auth_fail_count') !== '0') {
+      if (parseInt(rgSetting('auth_fail_count') || '0', 10) > 0) console.log('[Rotageek] Session accepted again after an earlier turn-down');
+      rgUpsert('auth_fail_count', '0');
+    }
+    if (!rgSetting('connected_at')) rgUpsert('connected_at', new Date().toISOString());
     return { gqlData: result.data };
   } catch (e) {
     return { error: 'Could not reach Rotageek: ' + e.message };
@@ -3936,7 +4016,7 @@ async function runRotageekSync({ from: fromOverride, to: toOverride, source = 'a
 
 // DELETE /api/rotageek/disconnect — clear stored credentials
 app.delete('/api/rotageek/disconnect', (req, res) => {
-  ['token', 'base_url', 'username', 'auth_mode', 'cookie', 'csrf_token', 'session_expires_at', 'session_expired'].forEach(k =>
+  ['token', 'base_url', 'username', 'auth_mode', 'cookie', 'csrf_token', 'session_expires_at', 'session_expired', 'auth_fail_count', 'connected_at'].forEach(k =>
     db.prepare('DELETE FROM settings WHERE key = ?').run('rotageek_' + k)
   );
   stopRgKeepAlive();
