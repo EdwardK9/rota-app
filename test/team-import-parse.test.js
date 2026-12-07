@@ -64,29 +64,29 @@ check('nonsense hour', parseTimeRange('25:00 - 26:00'), null);
 check('empty', parseTimeRange(''), null);
 
 const people = [
-  { id: 1, name: 'Wayne Aitken' }, { id: 2, name: 'Erin Ward' }, { id: 3, name: 'Tom Jones' },
-  { id: 4, name: 'Nikki Houghton' }, { id: 5, name: 'Sam Smith' }, { id: 6, name: 'Sam Patel' },
-  { id: 7, name: "Sean O'Brien" },
+  { id: 1, name: 'Gary Alton' }, { id: 2, name: 'Fern Vale' }, { id: 3, name: 'Will Reeves' },
+  { id: 4, name: 'Pippa Langton' }, { id: 5, name: 'Lee Marsh' }, { id: 6, name: 'Lee Prior' },
+  { id: 7, name: "Rory O'Dell" },
 ];
 const who = raw => (fuzzyMatch(raw, people) || {}).id || null;
 console.log('\nMatching names off a screenshot:');
-check('exact', who('Erin Ward'), 2);
-check('case and spacing', who('  erin   WARD '), 2);
-check('initial for surname', who('Wayne A'), 1);
-check('first name only when unique', who('Nikki'), 4);
-check('first name only when two people share it → unknown', who('Sam'), null);
-check('OCR typo in surname', who('Nikki Hougton'), 4);
-check('OCR typo in first name', who('Erin Wrad'), 2);
-check('apostrophe dropped', who('Sean OBrien'), 7);
-check('words run together', who('ErinWard'), 2);
-check('a NEW starter "Sam Jones" is not Tom Jones', who('Sam Jones'), null);
-check('a stranger', who('Priya Shah'), null);
-check('nickname: "Thomas Jones" is Tom Jones', who('Thomas Jones'), 3);
-check('nickname: "Sam Jones" is still not Tom Jones', who('Sam Jones'), null);
-check('own-name check: "Ed Kay" vs setting "Ed Kay"', nameMatchesStrict('ED KAY', 'Ed Kay'), true);
-check('own-name check: "Edward Kay" vs setting "Ed Kay"', nameMatchesStrict('Edward Kay', 'Ed Kay'), true);
-check('own-name check: first name only', nameMatchesStrict('Ed', 'Ed Kay'), true);
-check('own-name check: someone else', nameMatchesStrict('Edna Kay', 'Ed Kay'), false);
+check('exact', who('Fern Vale'), 2);
+check('case and spacing', who('  fern   VALE '), 2);
+check('initial for surname', who('Gary A'), 1);
+check('first name only when unique', who('Pippa'), 4);
+check('first name only when two people share it → unknown', who('Lee'), null);
+check('OCR typo in surname', who('Pippa Langon'), 4);
+check('OCR typo in first name', who('Fern Vael'), 2);
+check('apostrophe dropped', who('Rory ODell'), 7);
+check('words run together', who('FernVale'), 2);
+check('a NEW starter "Lee Reeves" is not Will Reeves', who('Lee Reeves'), null);
+check('a stranger', who('Tara Quinn'), null);
+check('nickname: "William Reeves" is Will Reeves', who('William Reeves'), 3);
+check('nickname: "Lee Reeves" is still not Will Reeves', who('Lee Reeves'), null);
+check('own-name check: "Rob Hale" vs setting "Rob Hale"', nameMatchesStrict('ROB HALE', 'Rob Hale'), true);
+check('own-name check: "Robert Hale" vs setting "Rob Hale"', nameMatchesStrict('Robert Hale', 'Rob Hale'), true);
+check('own-name check: first name only', nameMatchesStrict('Rob', 'Rob Hale'), true);
+check('own-name check: someone else', nameMatchesStrict('Roberta Hale', 'Rob Hale'), false);
 
 console.log('\nReading the model reply:');
 check('plain JSON', extractJson('{"a":1}'), { a: 1 });
@@ -95,11 +95,11 @@ check('chatter before and after', extractJson('Here is the schedule:\n{"a":{"b":
 check('not JSON', extractJson('Sorry, I cannot read this image.'), null);
 
 console.log('\nModel replies in other shapes:');
-const one = { date_range: 'Sep 28, 2026 – Oct 4, 2026', schedule: [{ date: 'Mon 28', shifts: [{ name: 'Erin Ward', time: '09:00 - 17:00' }] }] };
+const one = { date_range: 'Sep 28, 2026 – Oct 4, 2026', schedule: [{ date: 'Mon 28', shifts: [{ name: 'Fern Vale', time: '09:00 - 17:00' }] }] };
 check('the expected shape passes through', coerceSchedule(one).schedule.length, 1);
 check('wrapped in an array', coerceSchedule([one]).date_range, one.date_range);
 check('"days" instead of "schedule"', coerceSchedule({ date_range: 'x', days: one.schedule }).schedule[0].date, 'Mon 28');
-check('a bare array of days', coerceSchedule(one.schedule).schedule[0].shifts[0].name, 'Erin Ward');
+check('a bare array of days', coerceSchedule(one.schedule).schedule[0].shifts[0].name, 'Fern Vale');
 check('a flat list of shifts with their own dates', coerceSchedule({ date_range: 'x', shifts: [
   { name: 'A', date: 'Mon 28', start_time: '09:00', end_time: '17:00' }, { name: 'B', date: 'Mon 28', time: '12:00-20:00' },
   { name: 'C', date: 'Tue 29', time: '09:00-17:00' }] }).schedule.map(d => d.date + ':' + d.shifts.length), ['Mon 28:2', 'Tue 29:1']);

@@ -120,7 +120,7 @@ const PayslipsView = {
 
      Hourly extras are qty x the hourly rate — but the rate for the month the
      hours were WORKED, not the month they're paid in. The previous-month hours
-     on the April 2026 payslip were paid at March's £13.04, not April's £13.48.
+     on an April payslip are paid at March's rate, not April's new rate.
 
      Basic pay is a fixed monthly amount that only moves when the rate or the
      contract does, so the best predictor is what payroll actually paid last

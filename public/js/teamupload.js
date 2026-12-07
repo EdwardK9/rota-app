@@ -520,7 +520,7 @@ RULES — follow exactly:
 8. "Annual Leave" / "Absence": use type "leave", omit the time field
 9. "All day" entries: use type "all_day", omit the time field
 10. The "schedule" array must contain EXACTLY the 7 days (Monday through Sunday) named in "date_range" — never more, never fewer. If the image shows an extra day belonging to the following week (e.g. a second/next Monday appearing after Sunday), do NOT include it in "schedule"
-11. Some entries show a small line below the time, often next to a pin/map-marker icon, naming a different store or branch (e.g. "Southampton - Bitterne") — this means that shift is at a DIFFERENT location than the rest of the schedule. If you see this, copy it verbatim into a "store" field on that shift. If there is no such line, OMIT the "store" field entirely for that shift — do NOT invent one
+11. Some entries show a small line below the time, often next to a pin/map-marker icon, naming a different store or branch (e.g. "Riverton - Eastgate") — this means that shift is at a DIFFERENT location than the rest of the schedule. If you see this, copy it verbatim into a "store" field on that shift. If there is no such line, OMIT the "store" field entirely for that shift — do NOT invent one
 12. Return ONLY the JSON — no surrounding text`;
 
     document.getElementById('promptText').value = PROMPT;

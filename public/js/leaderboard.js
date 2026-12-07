@@ -23,7 +23,7 @@ const LeaderboardView = {
 
         <h3 style="margin-bottom:12px;font-size:15px">Add Person</h3>
         <div style="display:flex;gap:8px;margin-bottom:16px">
-          <input id="lbNewName" class="form-control" placeholder="Full name e.g. Nikki Houghton" style="flex:1" />
+          <input id="lbNewName" class="form-control" placeholder="Full name e.g. Jamie Lee" style="flex:1" />
           <button class="btn btn-primary" id="lbAddBtn">Add</button>
         </div>
 

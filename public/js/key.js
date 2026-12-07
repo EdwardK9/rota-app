@@ -99,9 +99,9 @@ const KeyView = {
       this._row(`<div class="dash-pay-counter" style="width:200px">☕ £24.60 <span class="dash-pay-note">earned so far · paused for unpaid break</span></div>`,
         'Pay counter — paused',
         'The counter has stopped because you are assumed to be on your unpaid break right now.'),
-      this._row(`<span class="dash-colleague-chip">Wayne</span>`, 'Colleague chip',
+      this._row(`<span class="dash-colleague-chip">Sam</span>`, 'Colleague chip',
         'Someone rostered on the same shift as you. Click the "Working with" section on the hero card or a Coming Up row to see everyone\'s times.'),
-      this._row(`<span class="dash-colleague-chip dash-colleague-chip-crossover">🔄 Janice</span>`, 'Amber chip — crossover',
+      this._row(`<span class="dash-colleague-chip dash-colleague-chip-crossover">🔄 Alex</span>`, 'Amber chip — crossover',
         "A handover: this colleague finishes up to 15 min before your shift starts, or starts up to 15 min after yours ends (no real overlap)."),
     ];
 

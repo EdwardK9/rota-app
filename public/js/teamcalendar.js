@@ -206,7 +206,7 @@ const TeamCalendarView = {
               <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:3px">
                 📍 Store (leave blank if it's this store)
               </label>
-              <input type="text" id="tcAddStore" class="form-control" placeholder="e.g. Southampton - Bitterne" />
+              <input type="text" id="tcAddStore" class="form-control" placeholder="e.g. Riverton - Eastgate" />
             </div>
           </div>
           <div style="display:flex;gap:8px;margin-top:18px">
@@ -1234,7 +1234,7 @@ const TeamCalendarView = {
             📍 Store (leave blank if it's this store)
           </label>
           <input type="text" id="tcEditStore" class="form-control" value="${esc(store || '')}"
-            placeholder="e.g. Southampton - Bitterne" />
+            placeholder="e.g. Riverton - Eastgate" />
           <div style="font-size:11px;color:var(--text-muted);margin-top:3px">
             Set this if they're working at a different store that day — it'll be excluded from
             "working with" and coverage here, and shown separately in the calendar.

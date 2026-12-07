@@ -676,7 +676,7 @@ const leaveSettings = [
   ['annual_leave_hours', ''],
   ['leave_year_start', '04-01'],
   ['hours_per_day', '7.4'],
-  ['job_start_date', '2024-09-24'],
+  ['job_start_date', '2024-01-01'],
 ];
 const upsertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
 leaveSettings.forEach(([k, v]) => upsertSetting.run(k, v));
@@ -856,17 +856,18 @@ if (rateCount.c === 0) {
   const insertRate = db.prepare(
     'INSERT INTO pay_rates (effective_date, hourly_rate, contracted_hours_per_week, notes) VALUES (?, ?, ?, ?)'
   );
-  insertRate.run('2024-01-01', 12.55, 14, 'Initial rate - 12.55/hr, 14h/week contract');
-  insertRate.run('2025-04-01', 13.48, 14, 'April 2025 pay rise - 13.48/hr, still 14h/week contract');
-  insertRate.run('2025-11-01', 13.48, 20, 'November 2025 - hours increased to 20h/week');
+  // Example starting rate so the app can cost shifts out of the box. Change it
+  // (and add your own pay-rise history) under Pay Rates — dated rates mean past
+  // weeks stay costed at whatever rate applied then.
+  insertRate.run('2024-01-01', 12.21, 16, 'Example rate — edit under Pay Rates');
 }
 
 const settingCount = db.prepare('SELECT COUNT(*) as c FROM settings').get();
 if (settingCount.c === 0) {
   const insertSetting = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)');
-  insertSetting.run('default_distance_miles', '3.6');
+  insertSetting.run('default_distance_miles', '5');
   insertSetting.run('default_break_minutes', '30');
-  insertSetting.run('employee_name', 'Ed Kay');
+  insertSetting.run('employee_name', 'Your Name');
   insertSetting.run('employer', 'Screwfix');
 }
 

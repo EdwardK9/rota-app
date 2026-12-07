@@ -195,7 +195,7 @@ const normName = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[
   .replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
 // First names that mean the same person. Every name in a row maps to the first
-// one, so "Tom Hatch" and "Thomas Hatch" (or "Ed Kay" and "Edward Kay") match
+// one, so "Tom Jones" and "Thomas Jones" (or "Ed Smith" and "Edward Smith") match
 // without the levenshtein tiers having to stretch to cover "tom" ~ "thomas".
 const NICKNAME_GROUPS = [
   ['edward', 'ed', 'eddie', 'eddy'],
@@ -248,7 +248,7 @@ function canonName(s) {
 }
 
 /** Confident, typo-free name match: exact, first-name-only vs full name
- *  ("Nikki" ~ "Nikki Houghton"), or an initial ("Wayne A" ~ "Wayne Aitken"). */
+ *  ("Sam" ~ "Sam Jones"), or an initial ("Sam J" ~ "Sam Jones"). */
 function nameMatchesStrict(raw, name) {
   const a = canonName(raw), b = canonName(name);
   if (!a || !b) return false;
