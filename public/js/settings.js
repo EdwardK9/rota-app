@@ -50,7 +50,7 @@ const SettingsView = {
               <div class="form-row">
                 <div class="form-group">
                   <label>Your Name</label>
-                  <input type="text" id="setName" placeholder="Ed Kay" />
+                  <input type="text" id="setName" placeholder="Your name" />
                 </div>
                 <div class="form-group">
                   <label>Employer</label>
@@ -2131,7 +2131,7 @@ const SettingsView = {
       <div class="form-row">
         <div class="form-group">
           <label>Hourly Rate (£) *</label>
-          <input type="number" id="rateHourly" step="0.01" value="${r.hourly_rate || ''}" placeholder="e.g. 13.48" />
+          <input type="number" id="rateHourly" step="0.01" value="${r.hourly_rate || ''}" placeholder="e.g. 12.50" />
         </div>
         <div class="form-group">
           <label>Contracted Hours/Week *</label>

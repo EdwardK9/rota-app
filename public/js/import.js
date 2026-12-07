@@ -492,7 +492,7 @@ const ImportView = {
             <div id="ssResults" style="display:none;margin-top:20px">
               <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
                 <label style="font-size:13.5px;font-weight:500;white-space:nowrap">Filter by name:</label>
-                <input type="text" id="ssNameFilter" placeholder="e.g. Edward Kay" style="flex:1;min-width:160px;max-width:300px" />
+                <input type="text" id="ssNameFilter" placeholder="e.g. Jamie Lee" style="flex:1;min-width:160px;max-width:300px" />
                 <button class="btn btn-sm btn-secondary" id="ssClearFilter">Show all</button>
               </div>
               <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px">

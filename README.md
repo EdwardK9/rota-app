@@ -38,7 +38,7 @@ A self-hosted Node.js web application for tracking your work shifts, pay, leave,
 
 ## Overview
 
-The Rota App is a personal tool built for Ed Kay (Screwfix) to:
+The Rota App is a personal tool for Screwfix staff to:
 
 - Log and track every shift worked, including break details, mileage, and bank holiday status
 - Record payslips with full breakdown (basic pay, additional hours, tax, NI, YTD figures)
@@ -190,10 +190,10 @@ Record your actual payslips so you can cross-reference them against your calcula
 
 A history of your hourly rate and contracted hours, with effective dates. The app automatically picks the right rate for each shift's date.
 
-**Pre-seeded rates:**
-- From 2024-01-01: £12.55/hr, 14h/week
-- From 2025-04-01: £13.48/hr, 14h/week
-- From 2025-11-01: £13.48/hr, 20h/week
+The app ships with a single example rate so it can cost shifts straight away.
+Replace it with your own under **Pay Rates**, and add a new dated entry each time
+your rate or contracted hours change — each shift is costed at the rate in force
+on its date.
 
 **How to add a new rate (e.g. after a pay rise):**
 1. Go to **Settings** → **Pay Rates** section

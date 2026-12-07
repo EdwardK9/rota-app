@@ -16,7 +16,7 @@ anyone else's server — the app talks straight to Google from your container.
 3. **OAuth consent screen:** APIs & Services → OAuth consent screen.
    - User type: **External**.
    - Fill in app name + your email where required.
-   - **Test users:** add your own Google account (`edwardjwkay@hotmail.com` if that's the Google account, or whichever Gmail/Workspace account holds the calendar).
+   - **Test users:** add your own Google account (the Gmail/Workspace account that holds the calendar you want to sync to).
    - You can leave the app in **Testing** mode — you don't need to publish it for personal use. (Tokens in testing mode can expire after 7 days; if sync stops, just click **Reconnect** in Settings. Publishing the app removes that limit.)
 4. **Create credentials:** APIs & Services → Credentials → **Create credentials → OAuth client ID**.
    - Application type: **Web application**.

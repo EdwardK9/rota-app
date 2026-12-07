@@ -13,7 +13,7 @@ const ManagePeopleView = {
       <div class="card" style="max-width:640px;padding:20px;margin-bottom:16px">
         <h3 style="margin-bottom:12px;font-size:15px">Add Person</h3>
         <div style="display:flex;gap:8px">
-          <input id="mpNewName" class="form-control" placeholder="Full name e.g. Nikki Houghton" style="flex:1" />
+          <input id="mpNewName" class="form-control" placeholder="Full name e.g. Jamie Lee" style="flex:1" />
           <button class="btn btn-primary" id="mpAddBtn">Add</button>
         </div>
       </div>

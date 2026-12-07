@@ -183,8 +183,8 @@ const { startServer } = require('./helpers/server');
     console.log('\nNo sideways scrolling inside pages on a wide screen:\n');
     // A realistic day of team shifts first, so there's a chart to check.
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
-    const day = [['Holly Woonton', '06:45', '12:15'], ['Janice Dennett', '10:15', '18:15'],
-                 ['Lucas Topliss', '10:45', '15:15'], ['Erin Ward', '15:15', '18:15']];
+    const day = [['Harper Quinn', '06:45', '12:15'], ['Noah Bell', '10:15', '18:15'],
+                 ['Omar Vance', '10:45', '15:15'], ['Fern Vale', '15:15', '18:15']];
     const post = (path, body) => fetch(server.base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     for (const [name] of day) await post('/api/colleagues', { name });
     await post('/api/team-shifts/import', { shifts: day.map(([name, start_time, end_time]) => ({ name, date: today, start_time, end_time })) });

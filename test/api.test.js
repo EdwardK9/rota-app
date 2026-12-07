@@ -31,8 +31,8 @@ async function req(method, p, body) {
 const http = require('http');
 const fake = { mode: 'ok', modelsUsed: [], models: ['gemini-main', 'gemini-fallback'] };
 const fakeSchedule = { date_range: 'Oct 12, 2026 – Oct 18, 2026', schedule: [
-  { date: 'Mon 12', shifts: [{ name: 'Erin Ward', time: '09:00 - 17:00' }] },
-  { date: 'Tue 13', shifts: [{ name: 'Wayne Aitken', time: '12:00 - 20:00' }] },
+  { date: 'Mon 12', shifts: [{ name: 'Fern Vale', time: '09:00 - 17:00' }] },
+  { date: 'Tue 13', shifts: [{ name: 'Gary Alton', time: '12:00 - 20:00' }] },
 ] };
 const fakeGemini = http.createServer((rq, rs) => {
   let body = '';
@@ -94,11 +94,11 @@ const fakeGemini = http.createServer((rq, rs) => {
     check('malformed JSON → JSON 400', badJson.status === 400 && (await badJson.json()).error);
 
     console.log('\nSecrets stay on the server:');
-    await req('POST', '/api/settings', { gemini_api_key: 'AIza-real-test-key', your_name: 'Ed Kay' });
+    await req('POST', '/api/settings', { gemini_api_key: 'AIza-real-test-key', your_name: 'Rob Hale' });
     const st = await req('GET', '/api/settings');
     check('a saved API key is not sent to the page', st.body.gemini_api_key && !JSON.stringify(st.body).includes('AIza-real-test-key'), st.body.gemini_api_key);
-    check('ordinary settings still are', st.body.your_name === 'Ed Kay', st.body.your_name);
-    await req('POST', '/api/settings', { ...st.body, your_name: 'Ed K' });   // a form saving everything back
+    check('ordinary settings still are', st.body.your_name === 'Rob Hale', st.body.your_name);
+    await req('POST', '/api/settings', { ...st.body, your_name: 'Rob H' });   // a form saving everything back
     const stored = new (require('better-sqlite3'))(require('path').join(server.dataDir, 'rota.db'), { readonly: true })
       .prepare("SELECT value FROM settings WHERE key = 'gemini_api_key'").get();
     check('saving the placeholder back keeps the real key', stored && stored.value === 'AIza-real-test-key', stored);
@@ -153,43 +153,43 @@ const fakeGemini = http.createServer((rq, rs) => {
     check('a replayed NFC tap toggles (clocks back in)', tap.body.action === 'in', tap.body);
 
     console.log('\nTeam import:');
-    for (const name of ['Wayne Aitken', 'Erin Ward']) await req('POST', '/api/colleagues', { name });
+    for (const name of ['Gary Alton', 'Fern Vale']) await req('POST', '/api/colleagues', { name });
     const imp = await req('POST', '/api/colleagues/import-json', { schedule_data: {
       date_range: 'Oct 5 – Oct 11',
       schedule: [
-        { date: 'Mon 05', shifts: [{ name: 'Erin Ward', time: '9.00 - 17.00' }, { name: 'Priya Shah', time: '09:00-17:00' }] },
-        { date: 'Tue 06', shifts: [{ name: 'Wayne A', time: '1-8pm' }] },
-        { date: 'Wed 07', shifts: [{ name: 'Erin Wrad', time: '9am - 5pm' }] },
+        { date: 'Mon 05', shifts: [{ name: 'Fern Vale', time: '9.00 - 17.00' }, { name: 'Tara Quinn', time: '09:00-17:00' }] },
+        { date: 'Tue 06', shifts: [{ name: 'Gary A', time: '1-8pm' }] },
+        { date: 'Wed 07', shifts: [{ name: 'Fern Vael', time: '9am - 5pm' }] },
         { date: 'Thu 08', shifts: [] }, { date: 'Fri 09', shifts: [] }, { date: 'Sat 10', shifts: [] }, { date: 'Sun 11', shifts: [] },
       ],
     } });
     check('imports what it can match', imp.body.inserted === 3, imp.body);
-    check('reports the name it did not know', JSON.stringify(imp.body.unknownNames) === '["Priya Shah"]', imp.body.unknownNames);
+    check('reports the name it did not know', JSON.stringify(imp.body.unknownNames) === '["Tara Quinn"]', imp.body.unknownNames);
     const batches = await req('GET', '/api/colleagues/import-batches?limit=5');
-    check('the unknown name is shown in Recent Imports', batches.body.batches[0].unknown_names.includes('Priya Shah'), batches.body.batches[0]);
-    await req('POST', '/api/colleagues', { name: 'Priya Shah' });
+    check('the unknown name is shown in Recent Imports', batches.body.batches[0].unknown_names.includes('Tara Quinn'), batches.body.batches[0]);
+    await req('POST', '/api/colleagues', { name: 'Tara Quinn' });
     const rerun = await req('POST', `/api/colleagues/import-batches/${imp.body.batchId}/rerun`, {});
     check('re-running after adding them imports their shift', rerun.body.inserted === 1 && !rerun.body.unknownNames.length, rerun.body);
 
     console.log('\nTeam import — nicknames and saved aliases:');
-    await req('POST', '/api/colleagues', { name: 'Thomas Hatch' });
-    await req('POST', '/api/colleagues', { name: 'Dana Reed' });
-    await req('POST', '/api/settings', { your_name: 'Ed Kay' });
+    await req('POST', '/api/colleagues', { name: 'Thomas Frost' });
+    await req('POST', '/api/colleagues', { name: 'Dana Webb' });
+    await req('POST', '/api/settings', { your_name: 'Rob Hale' });
     const nick = await req('POST', '/api/colleagues/import-json', { schedule_data: {
       date_range: 'Nov 23 – Nov 29',
       schedule: [
-        { date: 'Mon 23', shifts: [{ name: 'Tom Hatch', time: '09:00 - 17:00' }, { name: 'Edward Kay', time: '09:00 - 17:00' }, { name: 'Dani Reid-Smith', time: '09:00 - 17:00' }] },
+        { date: 'Mon 23', shifts: [{ name: 'Tom Frost', time: '09:00 - 17:00' }, { name: 'Robert Hale', time: '09:00 - 17:00' }, { name: 'Jo Clark-Webb', time: '09:00 - 17:00' }] },
         { date: 'Tue 24', shifts: [] }, { date: 'Wed 25', shifts: [] }, { date: 'Thu 26', shifts: [] }, { date: 'Fri 27', shifts: [] }, { date: 'Sat 28', shifts: [] }, { date: 'Sun 29', shifts: [] },
       ],
     } });
-    check('"Tom" is read as the existing "Thomas" and "Edward Kay" as you', nick.body.inserted === 1 && JSON.stringify(nick.body.unknownNames) === '["Dani Reid-Smith"]', nick.body);
-    const dana = (await req('GET', '/api/colleagues')).body.find(c => c.name === 'Dana Reed');
-    check('a name can be saved as an alias of an existing colleague', (await req('POST', '/api/colleagues/import-aliases', { name: 'Dani Reid-Smith', colleague_id: dana.id })).body.ok);
+    check('"Tom" is read as the existing "Thomas" and "Robert Hale" as you', nick.body.inserted === 1 && JSON.stringify(nick.body.unknownNames) === '["Jo Clark-Webb"]', nick.body);
+    const dana = (await req('GET', '/api/colleagues')).body.find(c => c.name === 'Dana Webb');
+    check('a name can be saved as an alias of an existing colleague', (await req('POST', '/api/colleagues/import-aliases', { name: 'Jo Clark-Webb', colleague_id: dana.id })).body.ok);
     const aliased = await req('POST', `/api/colleagues/import-batches/${nick.body.batchId}/rerun`, {});
     check('re-running imports the aliased person under the existing colleague', aliased.body.inserted === 1 && !aliased.body.unknownNames.length, aliased.body);
     const listed = (await req('GET', '/api/colleagues/import-batches?scope=all')).body.batches.find(b => b.id === nick.body.batchId);
-    check('after re-run the name is listed as resolved (editable), not unknown', !listed.unknown_names.length && listed.resolved_names.some(r => r.name === 'Dani Reid-Smith' && r.colleague.id === dana.id) && !listed.needs_attention, listed);
-    await req('DELETE', '/api/colleagues/import-aliases?name=' + encodeURIComponent('Dani Reid-Smith'));
+    check('after re-run the name is listed as resolved (editable), not unknown', !listed.unknown_names.length && listed.resolved_names.some(r => r.name === 'Jo Clark-Webb' && r.colleague.id === dana.id) && !listed.needs_attention, listed);
+    await req('DELETE', '/api/colleagues/import-aliases?name=' + encodeURIComponent('Jo Clark-Webb'));
     check('resetting a name\'s alias is remembered as removed', !(await req('GET', '/api/colleagues/import-batches?scope=all')).body.batches.find(b => b.id === nick.body.batchId).resolved_names.some(r => r.alias));
     await req('POST', '/api/colleagues/import-aliases', { name: 'Someone Else', ignore: true });
     const ign = await req('POST', '/api/colleagues/import-json', { schedule_data: {
@@ -200,30 +200,30 @@ const fakeGemini = http.createServer((rq, rs) => {
     check('an ignored name is skipped without being reported as unknown', !ign.body.unknownNames.length && ign.body.inserted === 0, ign.body);
 
     console.log('\nTeam import — a shift that moved to another store:');
-    const amelia = (await req('POST', '/api/colleagues', { name: 'Amelia Stubbington' })).body;
+    const amelia = (await req('POST', '/api/colleagues', { name: 'Molly Fenwick' })).body;
     const weekOf = (tue) => ({ date_range: 'Oct 19 – Oct 25', schedule: [
-      { date: 'Mon 19', shifts: [{ name: 'Erin Ward', time: '09:00 - 17:00' }] },
-      { date: 'Tue 20', shifts: [{ name: 'Erin Ward', time: '09:00 - 17:00' }, ...tue] },
-      { date: 'Wed 21', shifts: [{ name: 'Erin Ward', time: '09:00 - 17:00' }] },
+      { date: 'Mon 19', shifts: [{ name: 'Fern Vale', time: '09:00 - 17:00' }] },
+      { date: 'Tue 20', shifts: [{ name: 'Fern Vale', time: '09:00 - 17:00' }, ...tue] },
+      { date: 'Wed 21', shifts: [{ name: 'Fern Vale', time: '09:00 - 17:00' }] },
       { date: 'Thu 22', shifts: [] }, { date: 'Fri 23', shifts: [] }, { date: 'Sat 24', shifts: [] }, { date: 'Sun 25', shifts: [] },
     ] });
-    await req('POST', '/api/colleagues/import-json', { schedule_data: weekOf([{ name: 'Amelia Stubbington', time: '07:00 - 14:30', store: 'Winchester' }]) });
+    await req('POST', '/api/colleagues/import-json', { schedule_data: weekOf([{ name: 'Molly Fenwick', time: '07:00 - 14:30', store: 'Branch One' }]) });
     const tueShifts = async () => (await req('GET', `/api/working-with/team-calendar?colleagueId=${amelia.id}&from=2026-10-20&to=2026-10-20`)).body.shifts;
-    check('the Winchester shift is saved with its store', (await tueShifts()).map(x => x.store).join() === 'Winchester', await tueShifts());
-    const moved = await req('POST', '/api/colleagues/import-json', { schedule_data: weekOf([{ name: 'Amelia Stubbington', time: '08:00 - 16:00', store: 'Portsmouth - Fratton' }]) });
+    check('the Branch One shift is saved with its store', (await tueShifts()).map(x => x.store).join() === 'Branch One', await tueShifts());
+    const moved = await req('POST', '/api/colleagues/import-json', { schedule_data: weekOf([{ name: 'Molly Fenwick', time: '08:00 - 16:00', store: 'Branch Two' }]) });
     const after = await tueShifts();
-    check('moving her to Fratton replaces the old Winchester shift', after.length === 1 && after[0].store === 'Portsmouth - Fratton', after);
+    check('moving her to another store replaces the old shift', after.length === 1 && after[0].store === 'Branch Two', after);
     check('the clean-up is counted', moved.body.reconciled >= 1, moved.body);
     await req('POST', '/api/colleagues/import-json', { schedule_data: weekOf([]) });
     check('a different-store shift missing from a full day is cleared too', (await tueShifts()).length === 0, await tueShifts());
 
     console.log('\nClock map — only clock-ins and outs count as "where you clock from":');
-    await req('POST', '/api/settings', { commute_work_lat: '50.9', commute_work_lon: '-1.4', commute_home_lat: '51.2', commute_home_lon: '-1.0',
+    await req('POST', '/api/settings', { commute_work_lat: '51.5', commute_work_lon: '-0.1', commute_home_lat: '51.8', commute_home_lon: '0.2',
       v5_location_enabled: '1', v5_location_on_open: '1' });
     const fix = (kind, lat, lon) => req('POST', '/api/v5/ingest', { session_id: 'map-test', location: { kind, lat, lon, accuracy_m: 10 } });
-    await fix('clock_in', 50.9001, -1.4001);
-    await fix('clock_out', 50.9002, -1.4002);
-    for (let i = 0; i < 4; i++) await fix('app_open', 51.2, -1.0);   // opening the app at home
+    await fix('clock_in', 51.5001, -0.1001);
+    await fix('clock_out', 51.5002, -0.1002);
+    for (let i = 0; i < 4; i++) await fix('app_open', 51.8, 0.2);   // opening the app at home
     const loc = (await req('GET', '/api/v5/locations?days=30')).body;
     const placeCount = n => (loc.by_place.find(p => p.name === n) || {}).count || 0;
     check('app opens at home are not counted as clocking in from home', placeCount('Home') === 0, loc.by_place);

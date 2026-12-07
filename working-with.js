@@ -65,7 +65,7 @@ function decorateColleague(c) {
     role: c.job_tier || 'assistant',
     role_label: ROLE_LABELS[c.job_tier] || ROLE_LABELS.assistant,
     pay_override: !!c.pay_override,
-    // Where the rate came from, so the UI can say "£13.48 · from Store
+    // Where the rate came from, so the UI can say "£12.50 · from Store
     // Assistant" rather than leaving you to guess why editing this person's
     // own figure changed nothing.
     pay_source: c.pay_override ? 'personal' : 'role',
@@ -411,7 +411,7 @@ RULES — follow exactly:
 8. "Annual Leave" / "Absence": use type "leave", omit the time field
 9. "All day" entries: use type "all_day", omit the time field
 10. The "schedule" array must contain EXACTLY the 7 days (Monday through Sunday) named in "date_range" — never more, never fewer. If the image shows an extra day belonging to the following week (e.g. a second/next Monday appearing after Sunday), do NOT include it in "schedule"
-11. Some entries show a small line below the time, often next to a pin/map-marker icon, naming a different store or branch (e.g. "Southampton - Bitterne") — this means that shift is at a DIFFERENT location than the rest of the schedule. If you see this, copy it verbatim into a "store" field on that shift. If there is no such line, OMIT the "store" field entirely for that shift — do NOT invent one
+11. Some entries show a small line below the time, often next to a pin/map-marker icon, naming a different store or branch (e.g. "Riverton - Eastgate") — this means that shift is at a DIFFERENT location than the rest of the schedule. If you see this, copy it verbatim into a "store" field on that shift. If there is no such line, OMIT the "store" field entirely for that shift — do NOT invent one
 12. Return ONLY the JSON — no surrounding text`;
 
 
@@ -1476,7 +1476,7 @@ function runJsonScheduleImport(schedule_data, overrides, batchId) {
   // day off that just needs recording — see the reconciliation pass below.
   const incomingHomePresence = new Set(); // `${colleague_id}|${date}`
   // Same idea for shifts at another store, but keyed by store name too: moving
-  // someone from Winchester to Fratton leaves the old Winchester row stale even
+  // someone from one store to another leaves the old store row stale even
   // though the colleague is still in the screenshot that day.
   const incomingAwayPresence = new Set(); // `${colleague_id}|${date}|${store lower-cased}`
   const resolvedDates = new Set();
@@ -1498,7 +1498,7 @@ function runJsonScheduleImport(schedule_data, overrides, batchId) {
         const rawName = (shift.name || '').trim();
         if (!rawName) { skipped++; continue; }
 
-        // Skip own shifts — "Ed" / "Ed K" / "ED KAY" all count, not just an exact match
+        // Skip own shifts — e.g. "Sam" / "Sam J" / "SAM JONES" all count, not just an exact match
         if (yourName && nameMatchesStrict(rawName, yourName)) { skipped++; continue; }
 
         // Classify shift type — any unrecognised type is treated as a regular shift
