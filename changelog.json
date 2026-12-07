@@ -1,7 +1,13 @@
 {
-  "generated_at": "2026-12-07T14:17:12.926Z",
-  "commit": "d36e65b",
+  "generated_at": "2026-12-07T14:25:30.809Z",
+  "commit": "bf165cf",
   "entries": [
+    {
+      "version": "8.9.0",
+      "date": "2026-12-07",
+      "summary": "Pay Audit checks how leave is paid, against your payslips",
+      "details": "Pay Audit\n- New \"Does leave count toward the week?\" section. A week with 4h of leave\n  and 18½h of shifts on a 20h contract earns 2½h extra if leave counts, or\n  none if it doesn't. Pay Audit now works it out both ways for every month on\n  file where the two differ, compares each with the additional hours actually\n  paid, and says which your payslips back (or that there isn't enough to tell\n  yet). The extra-hours figures then use that rule. A \"Leave counts toward the\n  week\" picker overrides it: Auto / Yes / No.\n- New \"Annual leave adjustment\" section. Holiday pay should match your usual\n  week, not just your contract, and the adjustment is payroll's top-up. Each\n  month's leave gets an expected adjustment of leave hours × rate ×\n  (average week ÷ contract − 1), using the last 52 weeks with shifts and no\n  leave (looking back up to two years), set against what the payslips paid\n  (this month's adjustment plus next month's previous-period one). Also shows\n  the average week payroll's payment works out to, to compare with yours.\n- Month by month and the week breakdown show leave hours alongside worked."
+    },
     {
       "version": "8.8.1",
       "date": "2026-12-07",
