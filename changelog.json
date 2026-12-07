@@ -1,7 +1,13 @@
 {
-  "generated_at": "2026-12-07T14:00:37.215Z",
-  "commit": "c2570cb",
+  "generated_at": "2026-12-07T14:06:06.093Z",
+  "commit": "d27d512",
   "entries": [
+    {
+      "version": "8.7.0",
+      "date": "2026-12-07",
+      "summary": "Bank Holiday Tally shows the pay each person earned",
+      "details": "The tally now prices every bank holiday worked at double time: a Pay earned\ncolumn (sortable), pay under each day in the day-by-day grid and each year\nin the year-by-year grid, the team total in the header with how much of it\nwas the double-time extra, and a pay tile.\n\nYour pay is each shift's own pay. A bank holiday shift you never marked as\none was paid single time in the app, so it is counted at double here and a\nnote points to the Data Doctor to fix the shift. Colleagues' pay is their\npaid hours x the rate for their role on that day (or their own rate if set\nas an exception) x 2. Salaried colleagues and anyone with no rate on file\nare counted for days and hours but left out of the pay, and marked as such,\nrather than guessed."
+    },
     {
       "version": "8.6.0",
       "date": "2026-12-07",
