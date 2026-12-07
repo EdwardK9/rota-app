@@ -42,7 +42,9 @@ const V3 = {
                                      ...(maxSpan ? { max_span: maxSpan } : {}),
                                    })),
     coverFinder:  (date)      => API.get('/api/v3/cover-finder' + (date ? '?date=' + date : '')),
-    payAudit:     (taxYear)   => API.get('/api/v3/pay-audit' + (taxYear ? '?tax_year=' + taxYear : '')),
+    payAudit:     (taxYear, leaveRule) => API.get('/api/v3/pay-audit?' + new URLSearchParams({
+                    ...(taxYear ? { tax_year: taxYear } : {}),
+                    ...(leaveRule && leaveRule !== 'auto' ? { leave_rule: leaveRule } : {}) })),
     taxCheck:     (taxYear)   => API.get('/api/v3/tax-check' + (taxYear ? '?tax_year=' + taxYear : '')),
     healthCheck:  ()          => API.get('/api/v3/health-check'),
     bankHolidays: (year)      => API.get('/api/v3/bank-holidays?year=' + encodeURIComponent(year || 'all')),
