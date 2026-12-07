@@ -18,7 +18,7 @@ const AuditView = {
 
   render() {
     document.getElementById('view-audit').innerHTML = `
-      <div style="max-width:960px">
+      <div>
 
         <div id="auditStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px"></div>
 
@@ -259,10 +259,10 @@ const AuditView = {
       };
 
       body.innerHTML = `
-        <table class="data-table" style="width:100%">
+        <table class="data-table audit-table" style="width:100%">
           <thead><tr>
             <th>When</th><th>Shift date</th><th>Action</th><th>Detail</th>
-            <th style="min-width:230px">My note / told?</th><th>Source</th>
+            <th>My note / told?</th><th>Source</th>
           </tr></thead>
           <tbody>
             ${data.rows.map(r => `
@@ -273,8 +273,8 @@ const AuditView = {
                     : `<span title="${r.shift_id ? 'That shift no longer exists (deleted)' : 'No shift linked to this event'}" style="color:var(--text-muted)">${shiftDate(r)}${r.shift_id ? ' 🚫' : ''}</span>`
                   }</td>
                 <td>${actionBadge[r.action] || `<span class="badge">${r.action}</span>`}</td>
-                <td style="font-size:.85rem">${formatChange(r)}${r.note ? `<br><span style="color:var(--text-muted);font-size:.75rem">${esc(r.note)}</span>` : ''}</td>
-                <td>
+                <td class="audit-detail" style="font-size:.85rem">${formatChange(r)}${r.note ? `<br><span style="color:var(--text-muted);font-size:.75rem">${esc(r.note)}</span>` : ''}</td>
+                <td class="audit-note">
                   <label style="display:inline-flex;align-items:center;gap:5px;font-size:.75rem;margin-bottom:5px;cursor:pointer;white-space:nowrap;color:${r.not_notified ? 'var(--danger)' : 'var(--text-muted)'}">
                     <input type="checkbox" data-audit-flag="${r.id}" ${r.not_notified ? 'checked' : ''} style="width:auto;min-height:0;flex:none;margin:0;padding:0" /> Wasn’t told
                   </label>

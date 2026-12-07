@@ -1922,6 +1922,26 @@ tr.bh-row td { background: rgba(239,68,68,0.04); }
 .audit-stat-box { transition: transform .1s, box-shadow .1s; }
 .audit-stat-box:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,.12); }
 .audit-stat-box.audit-stat-active { outline: 2px solid var(--primary); outline-offset: -2px; background: rgba(99,102,241,.08); }
+/* Audit log table: the page runs full width, and the detail column wraps
+   instead of every cell staying on one line (the table-wide default), so the
+   whole row fits without scrolling sideways. */
+.audit-table td.audit-detail { white-space: normal; overflow-wrap: anywhere; min-width: 200px; width: 100%; }
+.audit-table td.audit-note { min-width: 170px; width: 220px; }
+@media (max-width: 768px) {
+  .audit-table td.audit-detail { min-width: 160px; }
+  .audit-table td.audit-note { min-width: 140px; }
+}
+/* Phones: six columns can't fit however they wrap, so each entry becomes a small
+   card — when · shift date · action on one line, then the detail, the note box
+   and the source. */
+@media (max-width: 600px) {
+  .audit-table thead { display: none; }
+  .audit-table, .audit-table tbody { display: block; width: 100%; }
+  .audit-table tr { display: grid; grid-template-columns: auto auto 1fr; gap: 6px 10px; align-items: center; padding: 10px 12px; }
+  .audit-table td { padding: 0; white-space: normal; min-width: 0 !important; width: auto !important; }
+  .audit-table td:nth-child(3) { justify-self: end; }
+  .audit-table td.audit-detail, .audit-table td.audit-note, .audit-table td:nth-child(6) { grid-column: 1 / -1; }
+}
 
 /* Photo Library full-screen viewer (pinch/wheel zoom + drag to pan) */
 .pl-viewer-btn {

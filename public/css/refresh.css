@@ -382,6 +382,8 @@ body {
    stretching tables and paragraphs edge to edge on a big monitor. ── */
 @media (min-width: 1500px) {
   .view { width: 100%; max-width: 1320px; margin-left: auto; margin-right: auto; }
+  /* The audit log is a wide table (detail + note + source): let it use the screen. */
+  #view-audit.view { max-width: none; }
 }
 
 /* ── Dark-mode readability ──────────────────────────────────────────────────
