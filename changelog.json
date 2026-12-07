@@ -1,7 +1,13 @@
 {
-  "generated_at": "2026-12-07T14:06:06.093Z",
-  "commit": "d27d512",
+  "generated_at": "2026-12-07T14:07:09.264Z",
+  "commit": "fab843c",
   "entries": [
+    {
+      "version": "8.8.0",
+      "date": "2026-12-07",
+      "summary": "Leave counts toward week hours; imports keep your name choices",
+      "details": "Brings in two changes that had been waiting since mid-November.\n\nCalendars: leave counts toward the week's hours\n- Team Calendar (week view): your own booked leave now counts in your Hours\n  figure, as it does in Rotageek and on the Shifts page. Each Annual Leave\n  chip shows the hours it's worth (weekend days inside a leave range carry\n  none, as in Rotageek). Over / under is shown in hours and minutes, so\n  9h 15m no longer reads as \"9.3h\". Colleagues' leave still adds nothing.\n- Calendar (month view): each week's figure is one total, shifts + leave,\n  matching Rotageek's Total column. The leave chip underneath shows how much\n  of it is leave, and a \"done so far\" chip appears while a week is\n  part-worked. The first week of the month gets its total even when its\n  leave or shifts fall in the previous month.\n- Shift cells, Hours Worked and the week totals use paid hours (scheduled\n  break taken off), which is what pay is worked out on: a 09:45-15:45 shift\n  now shows 5.75h next to its pay, not 6.00h.\n- New Annual Leave stat square with the month's leave hours.\n\nTeam imports\n- Names you've ignored or linked to someone no longer come back as\n  unrecognised after a refresh.\n- Names you've sorted stay listed with Change / Ignore / Reset, so a mapping\n  can be edited and the import re-run.\n- Recent Imports shows only imports that need attention (or from the last\n  24 hours); a Past imports toggle shows the full history."
+    },
     {
       "version": "8.7.0",
       "date": "2026-12-07",
@@ -79,6 +85,12 @@
       "date": "2026-11-14",
       "summary": "Past Rota — see the rota as it was, and what changed, when and why",
       "details": "New Tools -> Past Rota page. Pick a week and see it as first added, as at any\npast date, as it is now, or as a diff with tags (\"added 9 Nov\", \"removed 9 Nov\",\n\"changed 5 Nov - was 09:00-17:00\") plus each person's hours now vs then. A Log\ntab lists every change with where it came from and, for your own shifts, why.\nClick a shift for its full timeline.\n\nRecording is done by SQLite triggers on shifts and colleague_shifts, so every\ncode path (screenshot import, Rotageek sync, bulk delete, manual edit, restore)\nis captured without each one having to log. Your own past is seeded from the\nexisting audit log on first boot; the team calendar's history starts now."
+    },
+    {
+      "version": "8.1.1",
+      "date": "2026-11-14",
+      "summary": "Leave hours count toward the week totals, so they match Rotageek",
+      "details": "Team Calendar (week view)\n- Your booked leave now counts in your Hours figure, like it does in\n  Rotageek and on the Shifts page. 2–8 Nov reads 22h 45m (+2h 45m over)\n  instead of 10h 45m (-9.3h under); 23–29 Nov reads 22h 30m (+2h 30m over)\n  instead of 18h 30m (-1.5h under).\n- Each Annual Leave chip shows the hours it's worth (4h a weekday on a 20h\n  contract; weekend days inside a leave range carry none, as in Rotageek).\n- Over / under is shown in exact hours and minutes, so 9h 15m no longer\n  reads as \"9.3h\".\n- Colleagues' leave still adds nothing: it's entered without hours.\n\nCalendar (month view)\n- Each week's figure on the right is now one total, shifts + leave, and\n  it matches Rotageek's Total column: 20 / 22.75 / 23.5 / 20 / 22.5 /\n  23.75 for November 2026. The leave chip underneath shows how much of it\n  is leave; a \"done so far\" chip appears while a week is part-worked.\n- The first week of the month gets its total even when the leave or\n  shifts in it fall in the previous month (26 Oct – 1 Nov showed nothing\n  for 20h of leave).\n- Shift cells, Hours Worked and the week totals all use paid hours\n  (scheduled break taken off), which is what pay is worked out on. The\n  09:45–15:45 shift showed 6.00h next to £77.51 — that's 5.75h of pay.\n- New Annual Leave stat square with the month's leave hours."
     },
     {
       "version": "8.1.0",
@@ -223,30 +235,6 @@
       "date": "2026-10-05",
       "summary": "Fix old different-store shifts being left behind after an import",
       "details": "Team Calendar\n- When someone moved to a different store (e.g. Winchester one week's\n  screenshot, Fratton in the corrected one), the old Winchester shift was\n  left in the calendar next to the new Fratton one. Importing a screenshot\n  now removes shifts at other stores that it no longer shows, the same way\n  it already did for shifts at your own store.\n- Only days the screenshot shows in full are cleaned up, and shifts you\n  added by hand are never touched.\n- To fix the Winchester shift already on the calendar, press Re-run on that\n  week's import in Recent Imports (or delete it by hand)."
-    },
-    {
-      "version": "6.4.2",
-      "date": "2026-10-05",
-      "summary": "Clearer wording when reviewing import conflicts",
-      "details": "Team Upload\n- The review options now say exactly what will happen, e.g. \"Leave as\n  saved (no change)\", \"Change 14:00 – 18:00 to 14:00 – 20:00\" and \"Keep\n  saved and add 14:00 – 20:00 as a second shift\".\n- Column headings are now \"Saved now\" and \"Screenshot says\", and the\n  banner reads \"shifts where the screenshot doesn't match what's saved\"."
-    },
-    {
-      "version": "6.4.1",
-      "date": "2026-10-05",
-      "summary": "Review screenshot fills its panel and scrolls",
-      "details": "Team Upload\n- The original screenshot beside the conflict table now fills the whole\n  panel width (no more black bars either side), so the text is bigger and\n  easier to read.\n- Long screenshots scroll up and down inside the panel, so the page itself\n  doesn't have to scroll to compare."
-    },
-    {
-      "version": "6.4.0",
-      "date": "2026-10-05",
-      "summary": "Team Upload is wider, and review shows the original screenshot",
-      "details": "Team Upload\n- The page is wider, and the Recent Imports list now fits it with no\n  sideways scroll bar. The Shifts column and the Re-run / Undo buttons are\n  always visible, and the \"didn't recognise\" notes wrap instead of being\n  cut off.\n- When you review conflicts on an import, the original screenshot now sits\n  right beside the conflict table (below it on a phone), so you can compare\n  without switching windows or devices. Tap the screenshot to open it full\n  size."
-    },
-    {
-      "version": "6.2.0",
-      "date": "2026-10-03",
-      "summary": "Security updates, faster first load, tidier pages",
-      "details": "Security\n- Updated the upload library (high-severity advisory), Express and the\n  Google Calendar library: no known vulnerabilities in the app's\n  dependencies. Docker image moved from Node 18 (no security fixes since\n  April 2025) to Node 22; Node 18 setups still work.\n\nSpeed\n- The dashboard's code loads first and everything else straight after.\n  On a slow phone connection the first open after an update shows the\n  dashboard in about 1.1s (was 2.5s in v6.1.0, 3.9s before that).\n\nLook and feel\n- Settings starts folded on phones (search still opens what you need).\n- Four stat boxes show as 2 × 2 on phones; table headers fixed in dark\n  mode; feature search full width on phones; pages centred on big screens.\n\nTidy-up\n- Removed two old Gemini import routes and unused helpers that nothing\n  in the app used any more."
     }
   ]
 }
