@@ -3484,8 +3484,15 @@ async function rgReAuth(base_url) {
 // enough to throw the cookie away. Queued, each call reads the cookie the last
 // one left behind.
 let rgFetchQueue = Promise.resolve();
-function rgFetchSchedule(fromDate, toDate) {
-  const run = rgFetchQueue.then(() => rgFetchScheduleNow(fromDate, toDate));
+let rgLastOkAt = 0;   // when Rotageek last accepted the session (any sync or keep-alive)
+// skipIfOkWithinMs: don't bother if a request worked that recently. Checked once
+// this call's turn in the queue comes, so a sync that was still running when the
+// keep-alive fired counts.
+function rgFetchSchedule(fromDate, toDate, { skipIfOkWithinMs = 0 } = {}) {
+  const run = rgFetchQueue.then(() =>
+    (skipIfOkWithinMs && Date.now() - rgLastOkAt < skipIfOkWithinMs)
+      ? { skipped: true }
+      : rgFetchScheduleNow(fromDate, toDate));
   rgFetchQueue = run.catch(() => {});
   return run;
 }
@@ -3633,6 +3640,7 @@ async function rgFetchScheduleNow(fromDate, toDate) {
       rgUpsert('auth_fail_count', '0');
     }
     if (!rgSetting('connected_at')) rgUpsert('connected_at', new Date().toISOString());
+    rgLastOkAt = Date.now();
     return { gqlData: result.data };
   } catch (e) {
     return { error: 'Could not reach Rotageek: ' + e.message };
@@ -3650,8 +3658,10 @@ async function rgFetchScheduleNow(fromDate, toDate) {
 // stale for up to an hour.
 async function rgKeepAlive() {
   if (!rgSetting('cookie') && !rgSetting('token')) { stopRgKeepAlive(); return; } // logged out — nothing to keep alive
+  // A sync that worked in the last interval has already kept the session alive.
+  // After a turn-down nothing counts as recent, so the keep-alive still retries.
   const today = localDateStr();
-  const result = await rgFetchSchedule(today, today);
+  const result = await rgFetchSchedule(today, today, { skipIfOkWithinMs: RG_KEEPALIVE_INTERVAL_MS - 30 * 1000 });
   if (result.error) console.log('[Rotageek] Keep-alive:', result.error);
 }
 
