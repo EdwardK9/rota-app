@@ -16,7 +16,10 @@ const Onboarding = {
   // out-of-the-box placeholder — as "new", and remember once it's been seen.
   maybeShow(settings) {
     try { if (localStorage.getItem(this.DONE_KEY)) return; } catch (e) { /* ignore */ }
-    const name = ((settings && settings.employee_name) || '').trim();
+    // The settings API exposes the user's name as `your_name` (employee_name is
+    // kept as a fallback in case that ever changes). No name set — or the
+    // out-of-the-box placeholder — means a fresh install.
+    const name = ((settings && (settings.your_name || settings.employee_name)) || '').trim();
     const fresh = !name || name.toLowerCase() === 'your name';
     if (!fresh) { this._markDone(); return; }   // existing setup — never show it
     this.open();
