@@ -8,7 +8,9 @@
     "dev": "nodemon server.js",
     "test": "node test/break-policy.test.js && node test/under-contract.test.js && node test/leave-spread.test.js && node test/pay-audit-leave.test.js && node test/delivery-window.test.js && node test/team-import-parse.test.js && node test/rota-history.test.js && node test/streak.test.js",
     "test:api": "node test/api.test.js",
-    "test:smoke": "node test/smoke.test.js"
+    "test:smoke": "node test/smoke.test.js",
+    "electron": "electron electron/main.js",
+    "dist:win": "electron-builder --win"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",
@@ -20,10 +22,43 @@
     "terser": "^5.51.2"
   },
   "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
     "nodemon": "^3.0.3",
     "playwright": "^1.56.1"
   },
   "engines": {
     "node": ">=18"
+  },
+  "build": {
+    "appId": "com.rotaapp.desktop",
+    "productName": "Rota App",
+    "extraMetadata": {
+      "main": "electron/main.js"
+    },
+    "files": [
+      "**/*",
+      "!test/**",
+      "!scripts/**",
+      "!.github/**",
+      "!data/**",
+      "!*.md",
+      "!Dockerfile",
+      "!docker-compose.yml",
+      "!.gitignore"
+    ],
+    "asarUnpack": [
+      "**/node_modules/better-sqlite3/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "public/icons/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Rota App"
+    }
   }
 }

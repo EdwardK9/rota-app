@@ -13,6 +13,12 @@ const { startServer } = require('./helpers/server');
 
 (async () => {
   const server = await startServer();
+  // Set a name so the first-run tutorial (shown only when no name is set yet)
+  // doesn't cover the UI and swallow the tab-bar / menu / search clicks below.
+  await fetch(server.base + '/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ your_name: 'Smoke Test' }),
+  });
   // The server minifies in the background; test what a phone would get.
   const deadline = Date.now() + 60000;
   // (one "[bundle] core minified" / "[bundle] rest minified" line each)
