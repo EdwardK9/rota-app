@@ -33,6 +33,11 @@ jobs:
         # installer under dist/.
         run: npm run dist:win
 
+      - name: Check the packaged app has all its dependencies
+        # Fails the build if any module the app needs at runtime was left out
+        # of app.asar (this is what made the 8.11.0 exe crash on launch).
+        run: node scripts/verify-packaged-deps.js dist/win-unpacked/resources
+
       - name: Upload the installer as an artifact
         uses: actions/upload-artifact@v4
         with:
