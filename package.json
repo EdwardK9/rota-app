@@ -1,6 +1,7 @@
 {
   "name": "screwfix-rota-app",
   "version": "8.11.0",
+  "author": "Rota App",
   "description": "Self-hosted shift, pay, and team rota tracker for Screwfix — AI-powered screenshot import (Gemini), Google Calendar sync, Rotageek integration, team analytics, and pay tools (live money clock, pay forecast, pay audit, tax check and more).",
   "main": "server.js",
   "scripts": {
@@ -10,7 +11,7 @@
     "test:api": "node test/api.test.js",
     "test:smoke": "node test/smoke.test.js",
     "electron": "electron electron/main.js",
-    "dist:win": "electron-builder --win"
+    "dist:win": "electron-builder --win --publish never"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",
