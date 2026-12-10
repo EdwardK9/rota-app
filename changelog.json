@@ -1,7 +1,13 @@
 {
-  "generated_at": "2026-12-07T14:26:21.446Z",
-  "commit": "4a4d39f",
+  "generated_at": "2026-12-10T09:18:40.718Z",
+  "commit": "85d827e",
   "entries": [
+    {
+      "version": "8.11.0",
+      "date": "2026-12-10",
+      "summary": "Download it as a Windows app, with a first-run tutorial",
+      "details": "The app can now be installed on Windows and run with a double-click — no Docker\nor terminal needed. Your data stays private on your own PC.\n\n- A first-run tutorial walks you through setting up: your name and pay, and how\n  to get your rota in from Rotageek (either a screenshot, or connecting it\n  directly). It only shows on a fresh install.\n- The GitHub page (README) is now a short download-and-get-started guide; the\n  full technical reference moved to docs/FULL-GUIDE.md.\n\nSelf-hosting with Docker still works exactly as before."
+    },
     {
       "version": "8.10.0",
       "date": "2026-12-07",
