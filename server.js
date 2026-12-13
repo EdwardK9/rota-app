@@ -3206,6 +3206,8 @@ app.get('/api/rotageek/status', (req, res) => {
     last_disconnect: (() => { try { return JSON.parse(rgSetting('last_disconnect') || 'null'); } catch (_) { return null; } })(),
     connected_at:    rgSetting('connected_at') || null,
     auth_fail_count: parseInt(rgSetting('auth_fail_count') || '0', 10) || 0,
+    // When Rotageek last accepted the session (sync or keep-alive) since the app started
+    last_ok_at:      rgLastOkAt ? new Date(rgLastOkAt).toISOString() : null,
     auth_mode:       auth_mode || null,
     token:           token || null,
     base_url:        base_url || 'https://screwfix.rotageek.com',

@@ -114,7 +114,10 @@ const DashboardView = {
     }
 
     el.innerHTML = `
-      <div id="dash-midnight-sync"></div>
+      <div class="dash-status-row">
+        <span id="dash-rg-status"></span>
+        <span id="dash-midnight-sync"></span>
+      </div>
       ${this._jsonReminderBanner()}
       <div class="dash-wrap">
         <div class="dash-left-col">
@@ -149,7 +152,52 @@ const DashboardView = {
     this.renderNextIn(nextIn, nextInAnchor, todayStr);
     this.renderStreak();          // fire-and-forget — own data fetch
     this.renderPaydayPredictor(); // fire-and-forget — non-critical widget, own data fetch
+    this.renderRotageekStatus();  // likewise
     this.renderMidnightSync();    // likewise
+  },
+
+  // Small pill showing whether the app is connected to Rotageek right now.
+  // Click it to go to the Import page, where the session is (re)connected.
+  async renderRotageekStatus() {
+    const el = document.getElementById('dash-rg-status');
+    if (!el) return;
+    try {
+      const st = await API.rotageekStatus();
+      const fmt = iso => {
+        const d = new Date(iso);
+        if (isNaN(d)) return '';
+        const isToday = _fmtDateDash(d) === _fmtDateDash(new Date());
+        const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        return isToday ? 'today ' + time
+          : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + time;
+      };
+      let state, text, tip;
+      if (st.connected && st.auth_fail_count > 0) {
+        state = 'warn';
+        text = 'Rotageek: retrying';
+        tip = `Rotageek turned the session down ${st.auth_fail_count} time(s) in a row; the app keeps trying before it disconnects`;
+      } else if (st.connected) {
+        state = 'ok';
+        text = 'Rotageek connected';
+        tip = st.last_ok_at ? 'Last reached Rotageek ' + fmt(st.last_ok_at)
+          : st.connected_at ? 'Connected since ' + fmt(st.connected_at)
+          : 'Session stored';
+        if (st.session_expires_at) tip += ' · session expires ' + fmt(new Date(st.session_expires_at).toISOString());
+      } else if (st.session_expired) {
+        state = 'err';
+        text = 'Rotageek disconnected';
+        tip = 'The Rotageek session expired' + (st.disconnected_at ? ' (' + fmt(st.disconnected_at) + ')' : '') + '. Log in again on the Import page';
+      } else {
+        state = 'off';
+        text = 'Rotageek not connected';
+        tip = 'Connect Rotageek on the Import page';
+      }
+      el.innerHTML = `
+        <button class="dash-sync-pill dash-rg-pill dash-rg-${state}" title="${esc(tip)} — click to open Import" onclick="App.navigate('import')">
+          <span class="dash-rg-dot"></span>
+          <span>${esc(text)}</span>
+        </button>`;
+    } catch (e) { /* non-critical — no pill */ }
   },
 
   // Small status pill for the automatic midnight sync (the server sends no push for it).
