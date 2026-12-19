@@ -98,6 +98,16 @@ const TeamCalendarView = {
     return m ? `${h}h ${m}m` : `${h}h`;
   },
 
+  // Paid minutes a week-view chip counts for: leave at its booked hours,
+  // a shift less its break, nothing for an "All Day" marker.
+  _shiftNetMins(s) {
+    if (s.shift_type === 'leave') return Math.round((s.leave_hours || 0) * 60);
+    if (s.shift_type === 'all_day') return 0;
+    const gross = this._toMins(s.end_time) - this._toMins(s.start_time);
+    if (gross <= 0) return 0;
+    return gross - this._breakMins(s.start_time, s.end_time);
+  },
+
   _fmtDuration(s, e) {
     const gross = this._toMins(e) - this._toMins(s);
     if (gross <= 0) return '';
@@ -725,6 +735,25 @@ const TeamCalendarView = {
       </th>`;
     }).join('');
 
+    // ── Weekly totals ──
+    // Each person's paid hours for the week, and the whole team's, by day and
+    // overall. Same rules as the per-person total: booked leave counts, breaks
+    // come off, "All Day" markers don't count.
+    const dayTotals = {};
+    for (const d of days) dayTotals[d] = 0;
+    let teamMins = 0, teamContractMins = 0;
+    for (const row of rows) {
+      row.totalMins = 0;
+      for (const d of days) {
+        const m = (row.dayMap[d] || []).reduce((acc, s) => acc + this._shiftNetMins(s), 0);
+        row.totalMins += m;
+        dayTotals[d] += m;
+      }
+      teamMins += row.totalMins;
+      teamContractMins += Math.round((row.contractHours || 0) * 60);
+    }
+    const teamTotals = { teamMins, teamContractMins, dayTotals };
+
     // ── Data rows ──
     const dataRows = rows.map(row => {
       const cells = days.map(d => {
@@ -780,16 +809,8 @@ const TeamCalendarView = {
       // Booked leave counts toward the week (as it does in Rotageek and on the
       // Shifts page). The server puts the hours on each leave chip: mine from
       // leave_entries, a colleague's at their contract / 5 a day (leaveHours.js).
-      const totalMins = Object.values(row.dayMap).flat().reduce((acc, s) => {
-        if (s.shift_type === 'leave') return acc + Math.round((s.leave_hours || 0) * 60);
-        if (s.shift_type === 'all_day') return acc;
-        const gross = this._toMins(s.end_time) - this._toMins(s.start_time);
-        if (gross <= 0) return acc;
-        return acc + gross - this._breakMins(s.start_time, s.end_time);
-      }, 0);
-      const totalH = Math.floor(totalMins / 60);
-      const totalM = totalMins % 60;
-      const totalStr = totalMins > 0 ? `${totalH}h${totalM ? ' ' + totalM + 'm' : ''}` : '0h';
+      const totalMins = row.totalMins;
+      const totalStr = totalMins > 0 ? this._fmtMins(totalMins) : '0h';
 
       // Contract hours cell
       let contractCell = `<td style="border:1px solid var(--border);padding:6px 8px;text-align:center;white-space:nowrap;vertical-align:middle"></td>`;
@@ -884,9 +905,26 @@ const TeamCalendarView = {
 
     this._lastRenderMobile = this._isMobile();
     if (this._lastRenderMobile) {
-      this._renderWeekStacked({ grid, days, rows, coverageByDay, today, coveragePanel });
+      this._renderWeekStacked({ grid, days, rows, coverageByDay, today, coveragePanel, teamTotals });
       return;
     }
+
+    const teamDiff = teamMins - teamContractMins;
+    const teamDiffStr = !teamContractMins ? ''
+      : teamDiff === 0 ? 'on contract'
+      : teamDiff > 0 ? `+${this._fmtMins(teamDiff)} over` : `-${this._fmtMins(-teamDiff)} under`;
+    const teamDiffCol = teamDiff > 0 ? '#10B981' : teamDiff < 0 ? '#EF4444' : 'var(--text-muted)';
+    const footCell = 'border:1px solid var(--border);border-top:2px solid var(--border);padding:6px 8px;text-align:center;white-space:nowrap;vertical-align:middle;background:var(--bg)';
+    const teamRow = `
+          <tr class="tc-team-total">
+            <td style="${footCell};text-align:left;font-weight:700;font-size:13px;position:sticky;left:0;z-index:2">Team total</td>
+            <td style="${footCell}">
+              <div style="font-size:13px;font-weight:700">${teamMins > 0 ? this._fmtMins(teamMins) : '0h'}</div>
+              ${teamContractMins ? `<div style="font-size:10px;color:var(--text-muted)">${this._fmtMins(teamContractMins)} contract</div>
+              <div style="font-size:10px;color:${teamDiffCol};font-weight:600">${teamDiffStr}</div>` : ''}
+            </td>
+            ${days.map(d => `<td style="${footCell};font-size:12px;font-weight:600">${dayTotals[d] > 0 ? this._fmtMins(dayTotals[d]) : '<span style="color:var(--text-muted)">–</span>'}</td>`).join('')}
+          </tr>`;
 
     grid.innerHTML = `
       <table class="tc-week-table" style="border-collapse:collapse;font-size:13px;width:100%">
@@ -900,12 +938,13 @@ const TeamCalendarView = {
           </tr>
         </thead>
         <tbody>${dataRows}</tbody>
+        <tfoot>${teamRow}</tfoot>
       </table>
       ${coveragePanel}`;
   },
 
   // ── Week View — mobile day-stacked layout ───────────────────────────────────
-  _renderWeekStacked({ grid, days, rows, coverageByDay, today, coveragePanel }) {
+  _renderWeekStacked({ grid, days, rows, coverageByDay, today, coveragePanel, teamTotals }) {
     const firstColId = (this._cachedColleagues && this._cachedColleagues[0] && this._cachedColleagues[0].id) || null;
 
     const dayBlocks = days.map(d => {
@@ -956,6 +995,7 @@ const TeamCalendarView = {
                       background:${isToday?'var(--primary)':'var(--bg)'};
                       color:${isToday?'var(--primary-text)':'var(--text)'};font-weight:700;font-size:13px">
             ${this._fmtDay(d)} ${badge}
+            ${teamTotals && teamTotals.dayTotals[d] > 0 ? `<span style="margin-left:auto;font-weight:600;font-size:12px;opacity:0.85" title="Team hours this day">${this._fmtMins(teamTotals.dayTotals[d])}</span>` : ''}
           </div>
           <div style="padding:2px 12px 12px">
             ${peopleRows || '<div style="padding:8px 0;color:var(--text-muted);font-size:13px">No one scheduled</div>'}
@@ -975,7 +1015,24 @@ const TeamCalendarView = {
               </button>`;
     }).join('')}</div>`;
 
-    grid.innerHTML = chips + dayBlocks + (coveragePanel || '');
+    let teamBox = '';
+    if (teamTotals) {
+      const { teamMins, teamContractMins } = teamTotals;
+      const diff = teamMins - teamContractMins;
+      const diffStr = !teamContractMins ? ''
+        : diff === 0 ? 'on contract'
+        : diff > 0 ? `+${this._fmtMins(diff)} over` : `-${this._fmtMins(-diff)} under`;
+      const diffCol = diff > 0 ? '#10B981' : diff < 0 ? '#EF4444' : 'var(--text-muted)';
+      teamBox = `<div class="tc-team-total" style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+          padding:10px 12px;margin-bottom:10px;border:1px solid var(--border);border-radius:12px;background:var(--bg)">
+          <span style="font-weight:700;font-size:13px">Team total</span>
+          <span style="font-weight:700;font-size:15px">${teamMins > 0 ? this._fmtMins(teamMins) : '0h'}</span>
+          ${teamContractMins ? `<span style="font-size:12px;color:var(--text-muted)">of ${this._fmtMins(teamContractMins)} contract</span>
+          <span style="font-size:12px;color:${diffCol};font-weight:600">${diffStr}</span>` : ''}
+        </div>`;
+    }
+
+    grid.innerHTML = chips + teamBox + dayBlocks + (coveragePanel || '');
     grid.querySelectorAll('.tc-m-daychip').forEach(c => c.addEventListener('click', () => {
       document.getElementById('tcDay-' + c.dataset.day)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));

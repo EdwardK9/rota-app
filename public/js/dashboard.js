@@ -725,6 +725,8 @@ const DashboardView = {
 
   // Break prompt on clock-out (mirrors the Clock In/Out page)
   _promptBreak(scheduledMins) {
+    // No break on the rota for this shift: nothing to ask, it's "no break taken".
+    if (!scheduledMins) return Promise.resolve({ break_taken: 'none', break_taken_minutes: 0 });
     return new Promise(resolve => {
       const schedLabel = scheduledMins ? `${scheduledMins} min` : 'none scheduled';
       const html = `

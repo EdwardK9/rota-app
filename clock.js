@@ -426,7 +426,9 @@ function createClockRouter({ resolveBreakMinutes, logAudit, webhooksRouter, gcal
       }
       webhooksRouter.fireShiftEndedWebhook({ end_time: time }).catch(() => {});
       title = '👋 Clocked out';
-      body  = `Recorded at ${time}. Assumed no break was taken — open the app to correct that if you had one.`;
+      body  = completedShift && !completedShift.break_scheduled_minutes
+        ? `Recorded at ${time}.`
+        : `Recorded at ${time}. Assumed no break was taken — open the app to correct that if you had one.`;
     }
     return { title, body, action: openEntry ? 'out' : 'in', time };
   }
