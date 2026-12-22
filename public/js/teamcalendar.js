@@ -89,7 +89,7 @@ const TeamCalendarView = {
     const gross = this._toMins(e) - this._toMins(s);
     if (gross < 270) return 0;   // < 4h 30m → no break
     if (gross <= 360) return 15; // 4h 30m – 6h → 15 min
-    return 30;                   // > 6h → 30 min
+    return gross > 480 ? 45 : 30; // over 8h adds another 15 min
   },
 
   _fmtMins(mins) {

@@ -109,7 +109,13 @@ function colleagueLeaveHours(dates, weeklyHrs) {
   const isWeekend = d => { const w = toDate(d).getDay(); return w === 0 || w === 6; };
   const chosen = [...uniq.filter(d => !isWeekend(d)), ...uniq.filter(isWeekend)].slice(0, 5);
   const out = {};
-  for (const d of chosen) out[d] = weeklyHrs / 5;
+  // Round cumulative entitlement so a full week doesn't gain five rounding errors.
+  let allocated = 0;
+  chosen.forEach((date, i) => {
+    const quarters = Math.round(weeklyHrs * 4 * (i + 1) / 5);
+    out[date] = (quarters - allocated) / 4;
+    allocated = quarters;
+  });
   return out;
 }
 

@@ -11,7 +11,7 @@
    ───────────────────────────────────────────────────────────────────────── */
 
 const express = require('express');
-const { db } = require('./db');
+const { db, getPayRateForDate, effectiveHourlyRate } = require('./db');
 const core = require('./rotaHistoryCore');
 
 const router = express.Router();
@@ -28,6 +28,20 @@ function tablesFor(scope) {
   return scope === 'me' ? ['shifts'] : scope === 'team' ? ['colleague_shifts'] : ['shifts', 'colleague_shifts'];
 }
 const cleanScope = s => (s === 'me' || s === 'team' ? s : 'all');
+
+// Cache rates per request. A moved shift can straddle a pay rise.
+function impactLookup() {
+  const rates = new Map();
+  const colleague = db.prepare('SELECT * FROM colleagues WHERE id = ?');
+  return (person, v) => {
+    if (!v || v.shift_type !== 'shift' || !v.date) return;
+    const key = person + ':' + v.date;
+    if (!rates.has(key)) rates.set(key, person === 'me'
+      ? getPayRateForDate(v.date)?.hourly_rate
+      : effectiveHourlyRate(colleague.get(Number(person.slice(1))), v.date));
+    v.impact = core.shiftImpact(v, person === 'me', rates.get(key));
+  };
+}
 
 function colleagueInfo() {
   const names = {}, order = {};
@@ -130,6 +144,11 @@ router.get('/rota-history/week', (req, res) => {
     const versions = core.buildVersions(rows, { names, batches: batchInfo(allEvents) })
       .filter(v => v.date >= start && v.date <= end);
 
+    const attach = impactLookup();
+    for (const v of versions) {
+      attach(v.person, v);
+      attach(v.person, v.prev);
+    }
     const seen = new Map();
     for (const v of versions) if (!seen.has(v.person)) seen.set(v.person, v.name);
     const people = [...seen.entries()]
@@ -169,6 +188,11 @@ router.get('/rota-history/log', (req, res) => {
     const { names } = colleagueInfo();
     const items = core.buildLog(events, { names, batches: batchInfo(events) }, { minor: req.query.minor === '1' });
     const total = items.length;
+    const attach = impactLookup();
+    for (const item of items.slice(0, limit)) {
+      attach(item.person, item.old);
+      attach(item.person, item.new);
+    }
     res.json({
       total,
       items: items.slice(0, limit).map(i => ({ ...i, week: i.date ? core.mondayOf(i.date) : null })),

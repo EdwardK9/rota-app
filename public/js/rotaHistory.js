@@ -443,6 +443,34 @@ const RotaHistoryView = {
       </div>`).join('')}</div>`;
   },
 
+  impactHtml(person, before, after) {
+    const empty = { minutes: 0, paid: 0, pence: 0 };
+    const value = v => !v || v.shift_type !== 'shift' ? empty : v.impact;
+    const a = value(before), b = value(after);
+    if (!a || !b || (a === empty && b === empty)) return '';
+    const money = n => '£' + (n / 100).toFixed(2);
+    const diff = b.pence - a.pence;
+    const amount = a.pence == null || b.pence == null ? 'rate unavailable'
+      : money(a.pence) + ' → ' + money(b.pence) + ' (' +
+        (diff > 0 ? '+' : diff < 0 ? '−' : '±') + money(Math.abs(diff)) + ')';
+    return '<div class="rh-muted">' + (a.estimated || b.estimated ? 'Est. break ' : 'Break ') +
+      a.minutes + 'm → ' + b.minutes + 'm · Paid ' + this.hrs(a.paid) + ' → ' + this.hrs(b.paid) +
+      ' · <strong>' + (person === 'me' ? 'Est. gross pay ' : 'Est. cost ') + amount + '</strong></div>';
+  },
+
+  weekImpact(vs) {
+    const impact = { minutes: 0, paid: 0, pence: 0, estimated: false };
+    for (const v of vs) {
+      if (v.shift_type !== 'shift') continue;
+      if (!v.impact) return null;
+      impact.minutes += v.impact.minutes;
+      impact.paid += v.impact.paid;
+      impact.estimated ||= v.impact.estimated;
+      impact.pence = impact.pence == null || v.impact.pence == null ? null : impact.pence + v.impact.pence;
+    }
+    return { shift_type: 'shift', impact };
+  },
+
   /**
    * Every change to one person's hours after `t`, grouped into the actions that
    * made them (a sync, an import, a manager's edit), oldest first, with a running
@@ -486,7 +514,9 @@ const RotaHistoryView = {
       g.labels = [...new Set(g.items.map(e => e.label).filter(Boolean))];
       g.notes = [...new Set(g.items.map(e => e.note).filter(Boolean))];
     }
-    return { person, t, then: h.then, now: h.now, groups, gained, lost };
+    const before = this.weekImpact(vs.filter(v => this.alive(v, t)));
+    const after = this.weekImpact(vs.filter(v => !v.to));
+    return { person, before, after, t, then: h.then, now: h.now, groups, gained, lost };
   },
 
   ledgerHtml(l, inline) {
@@ -512,7 +542,7 @@ const RotaHistoryView = {
       ? `As at the end of ${this.fmtDay(this.asAt)}`
       : `As first rostered <span class="rh-muted">(by ${esc(this.fmtDay(this.localDate(new Date(l.t))))})</span>`;
     const net = l.now - l.then;
-    const who = l.person === 'me' ? 'Your hours' : 'Hours';
+    const who = l.person === 'me' ? 'Your paid hours' : 'Scheduled hours';
     return `
       <div class="rh-ledger">
         ${inline ? `<div class="rh-led-title"><strong>${who} this week, change by change</strong>
@@ -521,6 +551,7 @@ const RotaHistoryView = {
             ${l.lost > 0.005 ? `<span class="rh-pill rh-pill-removed">−${this.hrs(l.lost)} lost</span>` : ''}
             <span class="rh-pill ${net > 0.005 ? 'rh-pill-added' : net < -0.005 ? 'rh-pill-removed' : 'rh-pill-same'}">net ${Math.abs(net) < 0.005 ? '±0h' : this.signed(net)}</span>
           </span></div>` : ''}
+        ${this.impactHtml(l.person, l.before, l.after)}
         <div class="rh-led-row rh-led-edge">
           <div class="rh-led-when">${startLabel}</div>
           <div class="rh-led-total">${this.hrs(l.then)}</div>
@@ -529,7 +560,7 @@ const RotaHistoryView = {
           <div class="rh-led-row">
             <div class="rh-led-when">${esc(this.fmtAt(g.at))}${g.labels.length ? `<div class="rh-muted">${esc(g.labels.join(', '))}</div>` : ''}${g.notes.length ? `<div class="rh-muted">${esc(g.notes.join(' · '))}</div>` : ''}</div>
             <div class="rh-led-items">
-              ${g.items.map(e => `<div class="rh-led-item"><span>${what(e)}</span>${deltaHtml(e.delta)}</div>`).join('')}
+              ${g.items.map(e => `<div class="rh-led-item"><span>${what(e)}${this.impactHtml(l.person, e.kind === "removed" ? e.v : e.prev, e.kind === "removed" ? null : e.v)}</span>${deltaHtml(e.delta)}</div>`).join('')}
             </div>
             <div class="rh-led-total">${g.items.length > 1 ? deltaHtml(g.delta, 'rh-led-net') : ''}<span>→ ${this.hrs(g.total)}</span></div>
           </div>`).join('')}
@@ -582,7 +613,7 @@ const RotaHistoryView = {
     const v = this.data.versions.find(x => x.id === id);
     if (!v) return;
     // A shift that replaced another carries that one's history with it
-    const chain = this.chainOf(v);
+    const chain = this.chainOf(v, true);
     const by = (label, note) => (label ? ` — ${esc(label)}` : '') + (note ? `<div class="rh-muted">${esc(note)}</div>` : '');
     const what = x => (x.shift_type === 'leave' ? 'Leave' : x.shift_type === 'all_day' ? 'All day' : this.range(x));
     const row = (ic, cl, html) => `<div class="rh-logrow"><span class="rh-logicon ${cl}">${ic}</span><div class="rh-logmain">${html}</div></div>`;
@@ -593,16 +624,16 @@ const RotaHistoryView = {
       if (i === 0 && x.from_op === 'legacy') {
         html += row('➕', 'rh-up', `Added <b>${esc(this.fmtAt(x.from))}</b> <span class="rh-muted">(the day it was first saved — what happened before the history began isn't known)</span>`);
       } else if (i === 0 && x.from_op === 'insert') {
-        html += row('➕', 'rh-up', `Added <b>${esc(this.fmtAt(x.from))}</b>${by(x.from_label, x.from_note)}`);
+        html += row('➕', 'rh-up', `Added <b>${esc(this.fmtAt(x.from))}</b>${by(x.from_label, x.from_note)}${this.impactHtml(x.person, null, x)}`);
       } else {
         const p = x.from_op === 'update' ? x.prev : (replaced ? chain[i - 1] : null);
         const diff = p ? `<div>${esc((p.date !== x.date ? this.fmtDay(p.date) + ' ' : '') + what(p))} <span class="rh-muted">${this.hrs(p.hours)}</span> → ${esc((p.date !== x.date ? this.fmtDay(x.date) + ' ' : '') + what(x))} <span class="rh-muted">${this.hrs(x.hours)}</span></div>` : '';
-        html += row('✏️', 'rh-mid', `Changed <b>${esc(this.fmtAt(x.from))}</b>${by(x.from_label, x.from_note)}${diff}`);
+        html += row('✏️', 'rh-mid', `Changed <b>${esc(this.fmtAt(x.from))}</b>${by(x.from_label, x.from_note)}${diff}${this.impactHtml(x.person, p, x)}`);
       }
     });
     const last = chain[chain.length - 1];
     if (last.to_op === 'delete') {
-      html += row('➖', 'rh-down', `Removed <b>${esc(this.fmtAt(last.to))}</b>${by(last.to_label, last.to_note)}`);
+      html += row('➖', 'rh-down', `Removed <b>${esc(this.fmtAt(last.to))}</b>${by(last.to_label, last.to_note)}${this.impactHtml(last.person, last, null)}`);
     } else if (!last.to) {
       html += row('✔', 'rh-up', `On the rota now: <b>${esc(what(last))}</b>${last.hours ? ` <span class="rh-muted">${this.hrs(last.hours)}${last.break_min != null && last.person === 'me' ? `, ${last.break_min}m break` : ''}</span>` : ''}`);
     }
@@ -663,7 +694,7 @@ const RotaHistoryView = {
         <div class="rh-logrow">
           <span class="rh-logicon ${cl}">${ic}</span>
           <div class="rh-logmain">
-            <div><b>${esc(i.name)}</b> — ${what(i)}</div>
+            <div><b>${esc(i.name)}</b> — ${what(i)}</div>${i.kind === "detail" ? "" : this.impactHtml(i.person, i.old, i.new)}
             <div class="rh-muted">${esc(new Date(i.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))} · ${esc(i.label)}${i.note ? ' · ' + esc(i.note) : ''}</div>
           </div>
           ${i.week ? `<button type="button" class="btn btn-ghost btn-sm" data-week="${esc(i.week)}">View week</button>` : ''}

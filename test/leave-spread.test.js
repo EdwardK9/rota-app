@@ -37,7 +37,9 @@ check('zero hours yields nothing', Object.keys(spreadEntry(E('2026-11-02', '2026
 // Colleagues' per-day leave chips (Team Calendar, Cover Finder)
 const sum = o => Object.values(o).reduce((t, h) => t + h, 0);
 r = colleagueLeaveHours(['2026-11-27'], 35.75);
-check('one colleague leave day = contract / 5', near(r['2026-11-27'], 7.15));
+check('one colleague leave day rounds to 7h 15m', near(r['2026-11-27'], 7.25));
+r = colleagueLeaveHours(['2026-11-23','2026-11-24','2026-11-25','2026-11-26','2026-11-27'], 35.75);
+check('quarter-hour estimates preserve a full contract', sum(r) === 35.75 && Object.values(r).every(h => Number.isInteger(h * 4)));
 r = colleagueLeaveHours(['2026-11-27', '2026-11-28', '2026-11-29'], 20);
 check('Fri–Sun leave on 20h = 3 × 4h', near(sum(r), 12) && Object.keys(r).length === 3);
 r = colleagueLeaveHours(['2026-11-23','2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-28','2026-11-29'], 30);

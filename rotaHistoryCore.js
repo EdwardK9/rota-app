@@ -368,7 +368,7 @@ function buildLog(events, ctx, opts) {
         const pick = same || live[0];
         pend.splice(pend.indexOf(pick), 1);
         items.splice(items.indexOf(pick), 1);    // the delete is folded into this line
-        if (same) continue;                      // identical -> nothing happened
+        if (same && same.old.hours === nv.hours) continue;                      // identical -> nothing happened
         item.kind = 'changed'; item.old = pick.old; item.note = item.note || pick.note;
       }
     } else if (e.op === 'delete') {
@@ -389,7 +389,19 @@ function buildLog(events, ctx, opts) {
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : b.id - a.id));
 }
 
+// Own hours already exclude breaks. Team history stores elapsed hours.
+function shiftImpact(v, own, rate) {
+  if (!v || v.shift_type !== 'shift' || !v.start_time || !v.end_time) return null;
+  const elapsed = durationHours(v.start_time, v.end_time);
+  const minutes = own ? (v.break_min ?? Math.max(0, Math.round((elapsed - v.hours) * 60)))
+                      : policyBreakMinutes(v.start_time, v.end_time);
+  const paid = own ? v.hours : round2(Math.max(0, elapsed - minutes / 60));
+  return { minutes, estimated: !own || v.break_min == null, paid,
+    pence: rate > 0 ? Math.round(paid * rate * 100) : null };
+}
+
 module.exports = {
+  shiftImpact,
   buildVersions, buildRowVersions, buildLog, sourceLabel,
   utcIso, mondayOf, addDays, normValues, identity, durationHours, policyBreakMinutes,
   SAME_ACTION_MS,

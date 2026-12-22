@@ -227,5 +227,31 @@ console.log('\nSource labels and dates:');
   check('SQLite timestamps become UTC instants', core.utcIso('2026-11-01 10:00:00') === '2026-11-01T10:00:00Z');
 }
 
+{
+  const impact = (end, brk, rate = 12) => {
+    const v = core.normValues('shifts', ownRow({ end_time: end, break_scheduled_minutes: brk }));
+    return { ...v, impact: core.shiftImpact(v, true, rate) };
+  };
+  const six = impact('15:00', 15), longer = impact('15:15', 30);
+  check('extra 15 minutes absorbed by break', six.impact.pence === 6900 && longer.impact.pence === 6900);
+  check('break-only correction adds £3', impact('15:15', 15).impact.pence - longer.impact.pence === 300);
+  check('missing rate stays unknown', impact('15:00', 15, null).impact.pence === null);
+  const team = core.shiftImpact(core.normValues('colleague_shifts', colRow({ end_time: '17:15' })), false, 12);
+  check('team cost deducts estimated 45m break', team.estimated && team.minutes === 45 && team.pence === 9000);
+  const log = core.buildLog([
+    ev('shifts', 1, 'delete', '2026-11-09 14:00:00', { old: ownRow() }),
+    ev('shifts', 2, 'insert', '2026-11-09 14:00:01', { new: ownRow({ break_scheduled_minutes: 15 }) }),
+  ], {});
+  check('re-import with corrected break stays visible', log.length === 1 && log[0].kind === 'changed');
+  const source = require('fs').readFileSync(require.resolve('../public/js/rotaHistory.js'), 'utf8');
+  const view = require('vm').runInNewContext(source + '\nRotaHistoryView');
+  const html = view.impactHtml('me', six, longer);
+  check('shows changed break even with zero pay difference', html.includes('15m → 30m') && html.includes('±£0.00'));
+  const original = view.weekImpact([six, longer]);
+  const now = view.weekImpact([impact('15:00', 15, 13)]);
+  check('weekly pay includes removals and dated rates', view.impactHtml('me', original, now).includes('−£63.25'));
+  check('unknown rate prevents partial total', view.weekImpact([six, impact('15:00', 15, null)]).impact.pence === null);
+}
+
 console.log(pass ? '\nAll checks passed.' : '\nFAILURES ABOVE.');
 process.exit(pass ? 0 : 1);

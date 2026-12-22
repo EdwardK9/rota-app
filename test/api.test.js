@@ -123,6 +123,12 @@ const fakeGemini = http.createServer((rq, rs) => {
     const list = await req('GET', `/api/shifts?from=${today}&to=${today}`);
     check('it is listed for its date', list.body.length === 1 && list.body[0].start_time === '09:00', list.body);
     check('pay is calculated', list.body[0].calculated_pay > 0, list.body[0]);
+    const week = await req('GET', '/api/rota-history/week?start=' + today);
+    const log = await req('GET', '/api/rota-history/log');
+    const expected = Math.round(list.body[0].calculated_pay * 100);
+    check('Past Rota matches shift pay and break', week.body.versions?.[0]?.impact?.pence === expected &&
+      week.body.versions[0].impact.minutes === list.body[0].break_scheduled_minutes, week.body);
+    check('history log includes shift pay', log.body.items?.[0]?.new?.impact?.pence === expected, log.body);
 
     console.log('\nClock in / out:');
     const cin = await req('POST', '/api/clock/in', { time: '08:58', client_id: 'test-in-1' });
